@@ -99,22 +99,30 @@ final class TabManagementStore {
             thumbnailCacheDirectoryURL: directoryURL.appendingPathComponent("ThumbCache", isDirectory: true)
         )
 
-        let cleanupState: (legacyPrivateTabIDs: [UUID], retainedTabIDs: Set<UUID>) = stateQueue.sync {
+        stateQueue.sync {
             prepareStorageLocked()
             openDatabaseLocked()
             configureDatabaseLocked()
             createSchemaLocked()
             ensureStateRowLocked()
-            let legacyPrivateTabIDs = purgePersistedPrivateTabsLocked()
+            _ = purgePersistedPrivateTabsLocked()
             let retainedTabIDs = Set(fetchTabsLocked(isPrivate: false).map(\.id))
                 .union(fetchRecentlyClosedTabIDsLocked())
             pruneThumbCacheLocked(validTabIDs: retainedTabIDs)
-            return (legacyPrivateTabIDs, retainedTabIDs)
         }
-        cleanupState.legacyPrivateTabIDs.forEach {
-            NavigationHistoryStore.shared.removeNavigationHistory(for: $0)
+        // [reynard-browser-zh] Navigation history is no longer stored on disk.
+        // Remove the per-tab URL/title lists written by earlier versions.
+        removeLegacyNavigationHistory(applicationSupportDirectoryURL: applicationSupportDirectoryURL)
+    }
+
+    private func removeLegacyNavigationHistory(applicationSupportDirectoryURL: URL) {
+        let legacyURL = applicationSupportDirectoryURL
+            .appendingPathComponent("AppData", isDirectory: true)
+            .appendingPathComponent("TabSessions", isDirectory: true)
+        guard fileManager.fileExists(atPath: legacyURL.path) else {
+            return
         }
-        NavigationHistoryStore.shared.purgePersistedHistories(keeping: cleanupState.retainedTabIDs)
+        try? fileManager.removeItem(at: legacyURL)
     }
 
     deinit {
@@ -221,7 +229,9 @@ final class TabManagementStore {
             self.pendingPersistWorkItem?.cancel()
             self.pendingPersistWorkItem = nil
             self.persistTabsLocked([], selectedRegularTabID: nil, selectedTabMode: .regular)
-            NavigationHistoryStore.shared.removeAllNavigationHistory()
+            DispatchQueue.main.async {
+                NavigationHistoryStore.shared.invalidateThumbnails()
+            }
         }
     }
 
@@ -310,9 +320,11 @@ final class TabManagementStore {
                 _ = self.executeLocked("ROLLBACK TRANSACTION;")
                 return
             }
-
-            expiredTabIDs.forEach { tabID in
-                NavigationHistoryStore.shared.removeNavigationHistory(for: tabID)
+            
+            DispatchQueue.main.async {
+                expiredTabIDs.forEach { tabID in
+                    NavigationHistoryStore.shared.removeThumbnails(for: tabID)
+                }
             }
         }
     }
@@ -362,8 +374,8 @@ final class TabManagementStore {
         guard didRemove else {
             return false
         }
-
-        NavigationHistoryStore.shared.removeNavigationHistory(for: id)
+        
+        NavigationHistoryStore.shared.removeThumbnails(for: id)
         return true
     }
 
@@ -393,7 +405,7 @@ final class TabManagementStore {
         }
 
         tabIDs.forEach { tabID in
-            NavigationHistoryStore.shared.removeNavigationHistory(for: tabID)
+            NavigationHistoryStore.shared.removeThumbnails(for: tabID)
         }
         return true
     }
