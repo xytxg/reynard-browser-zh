@@ -136,7 +136,7 @@ final class UniversalLinkManager {
             task = pendingTask
         } else {
             task = Task { @MainActor in
-                guard await confirmOpen() else {
+                guard await confirmOpen(in: session.engineView?.window) else {
                     return .declined
                 }
                 return await open(url, universalLinksOnly: false) ? .opened : .failed
@@ -166,11 +166,16 @@ final class UniversalLinkManager {
     }
     
     @MainActor
-    private func confirmOpen() async -> Bool {
+    private func confirmOpen(in window: UIWindow?) async -> Bool {
+        guard let window else {
+            return false
+        }
+        
         return await withCheckedContinuation { continuation in
             AlertPresenter.show(
                 title: NSLocalizedString("Open this page in another app?", comment: ""),
                 message: nil,
+                in: window,
                 buttons: [
                     AlertPresenter.Button(title: NSLocalizedString("Cancel", comment: ""), style: .cancel) {
                         continuation.resume(returning: false)

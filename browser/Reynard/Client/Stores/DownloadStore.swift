@@ -11,18 +11,16 @@ import UniformTypeIdentifiers
 import MobileCoreServices
 
 struct DownloadStoreSummary {
-    let totalCount: Int
     let activeCount: Int
     let aggregateProgress: Float
     let hasUnviewedCompletedDownloads: Bool
 
     var showsToolbarButton: Bool {
-        return activeCount > 0 || (hasUnviewedCompletedDownloads && totalCount > 0)
+        return activeCount > 0 || hasUnviewedCompletedDownloads
     }
 }
 
 struct DownloadStoreSnapshot {
-    let summary: DownloadStoreSummary
     let items: [DownloadItemSnapshot]
 }
 
@@ -68,7 +66,7 @@ final class DownloadStore: NSObject {
         let sourceHost: String
         let expectedBytes: Int64?
         let mimeType: String?
-        fileprivate let startHandler: () -> WebExtensionDownloadItem?
+        fileprivate let startHandler: (_ initiatorID: UUID) -> WebExtensionDownloadItem?
     }
 
     private struct StorageURLs {
@@ -110,6 +108,7 @@ final class DownloadStore: NSObject {
 
     private final class ActiveDownload {
         let id: UUID
+        let initiatorID: UUID
         let sourceURL: URL
         let originalURL: URL?
         let fileName: String
@@ -125,6 +124,7 @@ final class DownloadStore: NSObject {
 
         init(
             id: UUID,
+            initiatorID: UUID,
             sourceURL: URL,
             originalURL: URL?,
             fileName: String,
@@ -134,6 +134,7 @@ final class DownloadStore: NSObject {
             task: URLSessionDownloadTask
         ) {
             self.id = id
+            self.initiatorID = initiatorID
             self.sourceURL = sourceURL
             self.originalURL = originalURL
             self.fileName = fileName
@@ -156,6 +157,7 @@ final class DownloadStore: NSObject {
 
     private final class CapturedDownload {
         let id: UUID
+        let initiatorID: UUID
         let localFilePath: String
         let sourceURL: URL
         let fileName: String
@@ -172,6 +174,7 @@ final class DownloadStore: NSObject {
 
         init(
             id: UUID,
+            initiatorID: UUID,
             localFilePath: String,
             sourceURL: URL,
             fileName: String,
@@ -183,6 +186,7 @@ final class DownloadStore: NSObject {
             originatingSession: GeckoSession? = nil
         ) {
             self.id = id
+            self.initiatorID = initiatorID
             self.localFilePath = localFilePath
             self.sourceURL = sourceURL
             self.fileName = fileName
@@ -217,7 +221,7 @@ final class DownloadStore: NSObject {
     private var lastProgressNotificationTime: TimeInterval = 0
     private var pendingProgressNotification: DispatchWorkItem?
     private var progressNotificationGeneration = 0
-    private var hasUnviewedCompletedDownloads = false
+    private var unviewedDownloadInitiatorIDs: [UUID: UUID] = [:]
     private var nextWebExtensionDownloadID = 1
 
     // MARK: - Lifecycle
@@ -255,7 +259,13 @@ final class DownloadStore: NSObject {
             makeSnapshotLocked()
         }
     }
-
+    
+    func summary(for initiatorID: UUID) -> DownloadStoreSummary {
+        stateQueue.sync {
+            makeSummaryLocked(for: initiatorID)
+        }
+    }
+    
     // MARK: - Pending Downloads
 
     func pendingDownload(from response: ExternalResponseInfo, session: GeckoSession) -> PendingDownload? {
@@ -281,8 +291,9 @@ final class DownloadStore: NSObject {
             sourceHost: sourceURL.host ?? sourceURL.absoluteString,
             expectedBytes: response.contentLength.flatMap { $0 > 0 ? $0 : nil },
             mimeType: response.mimeType,
-            startHandler: { [weak self] in
+            startHandler: { [weak self] initiatorID in
                 self?.beginCapturedDownload(
+                    initiatorID: initiatorID,
                     localFilePath: response.localFilePath,
                     sourceURL: sourceURL,
                     fileName: fileName,
@@ -314,8 +325,9 @@ final class DownloadStore: NSObject {
             sourceHost: sourceURL.host ?? sourceURL.absoluteString,
             expectedBytes: nil,
             mimeType: "application/pdf",
-            startHandler: { [weak self] in
+            startHandler: { [weak self] initiatorID in
                 self?.enqueueDownload(
+                    initiatorID: initiatorID,
                     sourceURL: sourceURL,
                     originalURL: URL(string: request.originalUrl ?? ""),
                     suggestedFileName: request.filename,
@@ -345,8 +357,9 @@ final class DownloadStore: NSObject {
             sourceHost: sourceURL.host ?? sourceURL.absoluteString,
             expectedBytes: nil,
             mimeType: mimeType,
-            startHandler: { [weak self] in
+            startHandler: { [weak self] initiatorID in
                 self?.beginWebExtensionDownload(
+                    initiatorID: initiatorID,
                     sourceURL: sourceURL,
                     suggestedFileName: suggestedFileName,
                     mimeType: mimeType
@@ -356,8 +369,8 @@ final class DownloadStore: NSObject {
     }
 
     @discardableResult
-    func startDownload(_ pendingDownload: PendingDownload) -> WebExtensionDownloadItem? {
-        return pendingDownload.startHandler()
+    func startDownload(_ pendingDownload: PendingDownload, initiatorID: UUID) -> WebExtensionDownloadItem? {
+        return pendingDownload.startHandler(initiatorID)
     }
 
     // MARK: - Captured Download Events
@@ -552,11 +565,11 @@ final class DownloadStore: NSObject {
 
     func markCompletedAsViewed() {
         stateQueue.async {
-            guard self.hasUnviewedCompletedDownloads else {
+            guard !self.unviewedDownloadInitiatorIDs.isEmpty else {
                 return
             }
-
-            self.hasUnviewedCompletedDownloads = false
+            
+            self.unviewedDownloadInitiatorIDs.removeAll()
             self.postDidChange()
         }
     }
@@ -564,6 +577,7 @@ final class DownloadStore: NSObject {
     // MARK: - Captured Downloads
 
     private func beginCapturedDownload(
+        initiatorID: UUID,
         localFilePath: String,
         sourceURL: URL,
         fileName: String,
@@ -584,6 +598,7 @@ final class DownloadStore: NSObject {
             let destinationURL = self.makeUniqueDestinationURLLocked(for: fileName)
             let active = CapturedDownload(
                 id: UUID(),
+                initiatorID: initiatorID,
                 localFilePath: localFilePath,
                 sourceURL: sourceURL,
                 fileName: destinationURL.lastPathComponent,
@@ -604,6 +619,7 @@ final class DownloadStore: NSObject {
     }
 
     private func beginWebExtensionDownload(
+        initiatorID: UUID,
         sourceURL: URL,
         suggestedFileName: String?,
         mimeType: String?
@@ -632,6 +648,7 @@ final class DownloadStore: NSObject {
 
             let active = CapturedDownload(
                 id: UUID(),
+                initiatorID: initiatorID,
                 localFilePath: localFilePath,
                 sourceURL: sourceURL,
                 fileName: destinationURL.lastPathComponent,
@@ -660,6 +677,7 @@ final class DownloadStore: NSObject {
     // MARK: - URL Session Downloads
 
     private func enqueueDownload(
+        initiatorID: UUID,
         sourceURL: URL,
         originalURL: URL?,
         suggestedFileName: String?,
@@ -681,6 +699,7 @@ final class DownloadStore: NSObject {
             let task = self.session.downloadTask(with: sourceURL)
             let active = ActiveDownload(
                 id: UUID(),
+                initiatorID: initiatorID,
                 sourceURL: sourceURL,
                 originalURL: originalURL,
                 fileName: destinationURL.lastPathComponent,
@@ -785,17 +804,22 @@ final class DownloadStore: NSObject {
                 )
             }
 
-        return DownloadStoreSnapshot(summary: makeSummaryLocked(), items: activeItems + terminalItems)
+        return DownloadStoreSnapshot(items: activeItems + terminalItems)
     }
 
-    private func makeSummaryLocked() -> DownloadStoreSummary {
-        let activeProgress = activeDownloads.values.map { ($0.expectedBytes, $0.downloadedBytes) }
-        + capturedDownloads.values.map { ($0.expectedBytes, $0.downloadedBytes) }
+    private func makeSummaryLocked(for initiatorID: UUID) -> DownloadStoreSummary {
+        let activeProgress = activeDownloads.values
+            .filter { $0.initiatorID == initiatorID }
+            .map { ($0.expectedBytes, $0.downloadedBytes) }
+        + capturedDownloads.values
+            .filter { $0.initiatorID == initiatorID }
+            .map { ($0.expectedBytes, $0.downloadedBytes) }
         let aggregateProgress = DownloadProgressSafety.aggregateProgress(activeProgress)
 
-        let terminalCount = persistedDownloads.lazy.filter { $0.effectiveState != .inProgress }.count
+        let hasUnviewedCompletedDownloads = persistedDownloads.contains {
+            unviewedDownloadInitiatorIDs[$0.id] == initiatorID
+        }
         return DownloadStoreSummary(
-            totalCount: terminalCount + activeProgress.count,
             activeCount: activeProgress.count,
             aggregateProgress: min(max(aggregateProgress, 0), 1),
             hasUnviewedCompletedDownloads: hasUnviewedCompletedDownloads
@@ -1020,7 +1044,7 @@ final class DownloadStore: NSObject {
         storePersistedEntryLocked(
             makePersistedEntry(for: active, state: .completed, fileSize: fileSize)
         )
-        hasUnviewedCompletedDownloads = true
+        unviewedDownloadInitiatorIDs[active.id] = active.initiatorID
         postDidChange()
     }
 
@@ -1080,7 +1104,7 @@ final class DownloadStore: NSObject {
             storePersistedEntryLocked(
                 makePersistedEntry(for: active, state: .completed, fileSize: fileSize)
             )
-            hasUnviewedCompletedDownloads = true
+            unviewedDownloadInitiatorIDs[active.id] = active.initiatorID
         } catch {
             try? fileManager.removeItem(at: temporaryLocation)
             storePersistedEntryLocked(

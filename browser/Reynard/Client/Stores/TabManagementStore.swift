@@ -12,12 +12,12 @@ import UIKit
 
 final class TabManagementStore {
     static let shared = TabManagementStore()
-
+    
     enum LastTabOverview: String, Codable {
         case regular
         case `private`
     }
-
+    
     struct Snapshot {
         let regularTabs: [TabSnapshot]
         let privateTabs: [TabSnapshot]
@@ -26,7 +26,7 @@ final class TabManagementStore {
         let selectedTabMode: TabMode
         let lastTabOverview: LastTabOverview
     }
-
+    
     struct TabSnapshot {
         let id: UUID
         let title: String
@@ -38,20 +38,20 @@ final class TabManagementStore {
         let isMuted: Bool
         let isPrivate: Bool
     }
-
+    
     struct RecentlyClosedTabSnapshot {
         let id: UUID
         let title: String
         let url: String?
         let tabSessionState: String?
     }
-
+    
     private struct StorageURLs {
         let directoryURL: URL
         let databaseURL: URL
         let thumbnailCacheDirectoryURL: URL
     }
-
+    
     private struct PersistedTab {
         let id: UUID
         let title: String
@@ -61,35 +61,45 @@ final class TabManagementStore {
         let tabSessionState: String?
         let isMuted: Bool
     }
-
+    
     private struct PersistedState {
         let selectedRegularTabID: UUID?
         let selectedPrivateTabID: UUID?
         let selectedTabMode: TabMode
         let lastTabOverview: LastTabOverview
     }
-
+    
+    private struct PersistedWindow {
+        let id: UUID
+        let sceneID: String?
+        let selectedRegularTabID: UUID?
+        let selectedPrivateTabID: UUID?
+        let selectedTabMode: TabMode
+    }
+    
     private let fileManager: FileManager
     private let storage: StorageURLs
     private let stateQueue = DispatchQueue(label: "com.minh-ton.Reynard.TabManagementStore.Queue", qos: .userInitiated)
     private var database: OpaquePointer?
-    private var pendingPersistWorkItem: DispatchWorkItem?
-    private var persistGeneration = 0
+    // [reynard-browser-zh] Tab snapshots are coalesced per window.
+    private var pendingPersistWorkItems: [UUID: DispatchWorkItem] = [:]
+    private var persistGenerations: [UUID: Int] = [:]
+    private let persistDebounceInterval: TimeInterval = 0.4
     private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
     
     private let recentlyClosedTabLimit = 20
     
     // MARK: - Lifecycle
-
+    
     init(fileManager: FileManager = .default) {
         self.fileManager = fileManager
-
+        
         let applicationSupportDirectoryURL = fileManager.urls(
             for: .applicationSupportDirectory,
             in: .userDomainMask
         ).first ?? fileManager.temporaryDirectory
             .appendingPathComponent("ReynardRecovery", isDirectory: true)
-
+        
         let directoryURL = applicationSupportDirectoryURL
             .appendingPathComponent("AppData", isDirectory: true)
             .appendingPathComponent("TabManagement", isDirectory: true)
@@ -98,23 +108,23 @@ final class TabManagementStore {
             databaseURL: directoryURL.appendingPathComponent("TabManagement", isDirectory: false),
             thumbnailCacheDirectoryURL: directoryURL.appendingPathComponent("ThumbCache", isDirectory: true)
         )
-
+        
         stateQueue.sync {
             prepareStorageLocked()
             openDatabaseLocked()
             configureDatabaseLocked()
             createSchemaLocked()
             ensureStateRowLocked()
-            _ = purgePersistedPrivateTabsLocked()
-            let retainedTabIDs = Set(fetchTabsLocked(isPrivate: false).map(\.id))
-                .union(fetchRecentlyClosedTabIDsLocked())
-            pruneThumbCacheLocked(validTabIDs: retainedTabIDs)
+            purgePersistedPrivateTabsLocked()
+            pruneThumbCacheLocked(
+                validTabIDs: fetchTabIDsLocked().union(fetchRecentlyClosedTabIDsLocked())
+            )
         }
         // [reynard-browser-zh] Navigation history is no longer stored on disk.
         // Remove the per-tab URL/title lists written by earlier versions.
         removeLegacyNavigationHistory(applicationSupportDirectoryURL: applicationSupportDirectoryURL)
     }
-
+    
     private func removeLegacyNavigationHistory(applicationSupportDirectoryURL: URL) {
         let legacyURL = applicationSupportDirectoryURL
             .appendingPathComponent("AppData", isDirectory: true)
@@ -124,59 +134,125 @@ final class TabManagementStore {
         }
         try? fileManager.removeItem(at: legacyURL)
     }
-
+    
     deinit {
         stateQueue.sync {
-            pendingPersistWorkItem?.cancel()
+            pendingPersistWorkItems.values.forEach { $0.cancel() }
+            pendingPersistWorkItems.removeAll()
             guard let database else {
                 return
             }
-
+            
             sqlite3_close(database)
             self.database = nil
         }
     }
-
-    // MARK: - Tabs
-
-    func currentSnapshot() -> Snapshot {
+    
+    // MARK: - Windows
+    
+    func windowID(forSceneID sceneID: String) -> UUID {
         stateQueue.sync {
-            let state = persistedStateLocked()
+            if let window = fetchWindowLocked(sceneID: sceneID) {
+                return window.id
+            }
+            
+            if let window = fetchWindowLocked(sceneID: nil) {
+                _ = linkWindowLocked(window.id, toSceneID: sceneID)
+                return window.id
+            }
+            
+            return insertWindowLocked(sceneID: sceneID)
+        }
+    }
+    
+    func createWindow(sceneID: String) -> UUID {
+        stateQueue.sync {
+            insertWindowLocked(sceneID: sceneID)
+        }
+    }
+    
+    func removeWindows(notMatchingSceneIDs sceneIDs: Set<String>, supportsMultipleScenes: Bool) {
+        stateQueue.async {
+            defer {
+                self.pruneThumbCacheLocked(validTabIDs: self.fetchTabIDsLocked())
+            }
+            
+            let windows = self.fetchWindowsLocked()
+            let closedWindows = windows.filter { window in
+                window.sceneID.map { !sceneIDs.contains($0) } ?? false
+            }
+            guard !closedWindows.isEmpty else {
+                return
+            }
+            closedWindows.forEach { self.cancelPendingPersistLocked(windowID: $0.id) }
+            
+            let replacesSingleSession = closedWindows.count == 1
+            && sceneIDs.count == 1
+            && (!supportsMultipleScenes || windows.count == 1)
+            if replacesSingleSession,
+               let sceneID = sceneIDs.first {
+                _ = self.linkWindowLocked(closedWindows[0].id, toSceneID: sceneID)
+                return
+            }
+            
+            guard self.executeLocked("BEGIN IMMEDIATE TRANSACTION;") else {
+                return
+            }
+            
+            var privateTabIDs: [UUID] = []
+            for window in closedWindows {
+                for tab in self.fetchTabsLocked(windowID: window.id, isPrivate: false) {
+                    if let url = URLUtils.restorableURL(from: tab.url) {
+                        _ = self.insertRecentlyClosedTabLocked(
+                            id: tab.id,
+                            title: tab.title,
+                            url: url,
+                            tabSessionState: tab.tabSessionState
+                        )
+                    }
+                }
+                privateTabIDs += self.fetchTabsLocked(windowID: window.id, isPrivate: true).map(\.id)
+                
+                guard self.deleteWindowLocked(window.id) else {
+                    _ = self.executeLocked("ROLLBACK TRANSACTION;")
+                    return
+                }
+            }
+            
+            guard let expiredTabIDs = self.pruneRecentlyClosedTabsLocked(),
+                  self.executeLocked("COMMIT TRANSACTION;") else {
+                _ = self.executeLocked("ROLLBACK TRANSACTION;")
+                return
+            }
+            
+            DispatchQueue.main.async {
+                (expiredTabIDs + privateTabIDs).forEach { tabID in
+                    NavigationHistoryStore.shared.removeThumbnails(for: tabID)
+                }
+            }
+            self.postRecentlyClosedTabsDidChange()
+        }
+    }
+    
+    // MARK: - Tabs
+    
+    func snapshot(forWindow windowID: UUID) -> Snapshot {
+        stateQueue.sync {
+            let window = fetchWindowLocked(id: windowID)
+            // [reynard-browser-zh] Private tabs are never restored from disk.
             return Snapshot(
-                regularTabs: fetchTabsLocked(isPrivate: false),
+                regularTabs: fetchTabsLocked(windowID: windowID, isPrivate: false),
                 privateTabs: [],
-                selectedRegularTabID: state.selectedRegularTabID,
+                selectedRegularTabID: window?.selectedRegularTabID,
                 selectedPrivateTabID: nil,
-                selectedTabMode: state.selectedTabMode == .private ? .regular : state.selectedTabMode,
-                lastTabOverview: state.lastTabOverview
+                selectedTabMode: .regular,
+                lastTabOverview: persistedStateLocked().lastTabOverview
             )
         }
     }
-
-    func preferredRestoredMode() -> TabMode {
-        let snapshot = currentSnapshot()
-        if snapshot.selectedTabMode == .private, !snapshot.privateTabs.isEmpty {
-            return .private
-        }
-        if snapshot.selectedTabMode == .regular, !snapshot.regularTabs.isEmpty {
-            return .regular
-        }
-        if !snapshot.regularTabs.isEmpty {
-            return .regular
-        }
-        if !snapshot.privateTabs.isEmpty {
-            return .private
-        }
-        return .regular
-    }
-
-    func tabIDs(olderThan date: Date, isPrivate: Bool) -> Set<UUID> {
-        stateQueue.sync {
-            fetchTabIDsLocked(olderThan: date, isPrivate: isPrivate)
-        }
-    }
-
+    
     func persistTabs(
+        windowID: UUID,
         regularTabs: [Tab],
         privateTabs _: [Tab],
         selectedRegularTabID: UUID?,
@@ -184,9 +260,9 @@ final class TabManagementStore {
         selectedTabMode _: TabMode,
         immediately: Bool = false
     ) {
-        // Private tabs are intentionally never written to disk. Accepting the
-        // complete manager state keeps this API aligned with upstream while
-        // making the privacy boundary explicit at the persistence layer.
+        // [reynard-browser-zh] Private tabs are intentionally never written to
+        // disk. The full manager state is still accepted so the call sites stay
+        // aligned with upstream.
         let persistedRegularTabs = regularTabs.map {
             PersistedTab(
                 id: $0.id,
@@ -198,57 +274,72 @@ final class TabManagementStore {
                 isMuted: $0.isMuted
             )
         }
-        let persistedSelection = selectedRegularTabID
-        let persistedMode: TabMode = .regular
+        
         stateQueue.async {
-            self.persistGeneration += 1
-            let generation = self.persistGeneration
-            self.pendingPersistWorkItem?.cancel()
+            let generation = (self.persistGenerations[windowID] ?? 0) + 1
+            self.persistGenerations[windowID] = generation
+            self.pendingPersistWorkItems[windowID]?.cancel()
+            
             let workItem = DispatchWorkItem { [weak self] in
-                guard let self, self.persistGeneration == generation else {
+                guard let self, self.persistGenerations[windowID] == generation else {
                     return
                 }
-                self.pendingPersistWorkItem = nil
-                self.persistTabsLocked(
+                self.pendingPersistWorkItems[windowID] = nil
+                self.persistWindowTabsLocked(
                     persistedRegularTabs,
-                    selectedRegularTabID: persistedSelection,
-                    selectedTabMode: persistedMode
+                    windowID: windowID,
+                    selectedRegularTabID: selectedRegularTabID
                 )
             }
-            self.pendingPersistWorkItem = workItem
+            self.pendingPersistWorkItems[windowID] = workItem
             if immediately {
                 workItem.perform()
             } else {
-                self.stateQueue.asyncAfter(deadline: .now() + 0.4, execute: workItem)
+                self.stateQueue.asyncAfter(deadline: .now() + self.persistDebounceInterval, execute: workItem)
             }
         }
     }
+    
+    func flushPendingWrites() {
+        stateQueue.sync {
+            // A barrier alone does not run work scheduled with asyncAfter.
+            // Write the latest snapshot of every window now so suspension cannot
+            // lose a freshly delivered Gecko session state.
+            let workItems = pendingPersistWorkItems
+            pendingPersistWorkItems.removeAll()
+            for (windowID, workItem) in workItems {
+                workItem.perform()
+                persistGenerations[windowID, default: 0] += 1
+            }
+        }
+    }
+    
+    /// Removes every open tab of every window from disk (Clear Browsing Data).
     func clearPersistedSession() {
         stateQueue.async {
-            self.persistGeneration += 1
-            self.pendingPersistWorkItem?.cancel()
-            self.pendingPersistWorkItem = nil
-            self.persistTabsLocked([], selectedRegularTabID: nil, selectedTabMode: .regular)
+            for windowID in Array(self.pendingPersistWorkItems.keys) {
+                self.cancelPendingPersistLocked(windowID: windowID)
+            }
+            
+            guard self.executeLocked("BEGIN IMMEDIATE TRANSACTION;") else {
+                return
+            }
+            guard self.executeLocked("DELETE FROM tabs;"),
+                  self.executeLocked(
+                    "UPDATE windows SET selected_regular_tab_id = NULL, selected_private_tab_id = NULL, selected_tab_mode = 'regular';"
+                  ),
+                  self.executeLocked("COMMIT TRANSACTION;") else {
+                _ = self.executeLocked("ROLLBACK TRANSACTION;")
+                return
+            }
+            self.pruneThumbCacheLocked(validTabIDs: Set(self.fetchRecentlyClosedTabIDsLocked()))
+            
             DispatchQueue.main.async {
                 NavigationHistoryStore.shared.invalidateThumbnails()
             }
         }
     }
-
-    func flushPendingWrites() {
-        stateQueue.sync {
-            guard let pendingPersistWorkItem else {
-                return
-            }
-
-            // A barrier alone does not flush work scheduled with asyncAfter.
-            // Execute the latest snapshot now, then invalidate the queued copy
-            // so suspension cannot lose a freshly delivered Gecko session state.
-            pendingPersistWorkItem.perform()
-            persistGeneration += 1
-            self.pendingPersistWorkItem = nil
-        }
-    }
+    
     func persistLastOverview(_ lastTabOverview: LastTabOverview) {
         stateQueue.async {
             let state = self.persistedStateLocked()
@@ -260,47 +351,44 @@ final class TabManagementStore {
             )
         }
     }
-
+    
     func persistThumbnail(_ image: UIImage?, for tabID: UUID, isPrivate: Bool) {
         stateQueue.async {
             let fileURL = self.thumbnailFileURL(for: tabID)
-
+            
+            // [reynard-browser-zh] Private tab thumbnails stay in memory only.
             guard !isPrivate else {
                 try? self.fileManager.removeItem(at: fileURL)
                 return
             }
-
+            
             guard let image else {
                 if self.fileManager.fileExists(atPath: fileURL.path) {
                     try? self.fileManager.removeItem(at: fileURL)
                 }
                 return
             }
-
+            
             guard let data = image.pngData() else {
                 return
             }
-
+            
             try? data.write(to: fileURL, options: .atomic)
         }
     }
-
-    func tabs(matching query: String, limit: Int, isPrivate: Bool) -> [TabSnapshot] {
-        stateQueue.sync {
-            searchTabsLocked(matching: query, limit: limit, isPrivate: isPrivate)
-        }
-    }
-
+    
     func recentlyClosedTabs(limit: Int) -> [RecentlyClosedTabSnapshot] {
         stateQueue.sync {
             fetchRecentlyClosedTabsLocked(limit: limit)
         }
     }
+    
     func saveRecentlyClosedTab(id: UUID, title: String, url: String?, tabSessionState: String?) {
         stateQueue.async {
             guard self.executeLocked("BEGIN IMMEDIATE TRANSACTION;") else {
                 return
             }
+            
             guard self.insertRecentlyClosedTabLocked(
                 id: id,
                 title: title,
@@ -310,12 +398,12 @@ final class TabManagementStore {
                 _ = self.executeLocked("ROLLBACK TRANSACTION;")
                 return
             }
-
+            
             guard let expiredTabIDs = self.pruneRecentlyClosedTabsLocked() else {
                 _ = self.executeLocked("ROLLBACK TRANSACTION;")
                 return
             }
-
+            
             guard self.executeLocked("COMMIT TRANSACTION;") else {
                 _ = self.executeLocked("ROLLBACK TRANSACTION;")
                 return
@@ -326,102 +414,112 @@ final class TabManagementStore {
                     NavigationHistoryStore.shared.removeThumbnails(for: tabID)
                 }
             }
+            self.postRecentlyClosedTabsDidChange()
         }
     }
-
+    
     func takeRecentlyClosedTab(id: UUID) -> RecentlyClosedTabSnapshot? {
         stateQueue.sync {
             guard self.executeLocked("BEGIN IMMEDIATE TRANSACTION;") else {
                 return nil
             }
-
+            
             guard let snapshot = self.fetchRecentlyClosedTabLocked(id: id),
                   self.deleteRecentlyClosedTabLocked(id: id) else {
                 _ = self.executeLocked("ROLLBACK TRANSACTION;")
                 return nil
             }
-
+            
             guard self.executeLocked("COMMIT TRANSACTION;") else {
                 _ = self.executeLocked("ROLLBACK TRANSACTION;")
                 return nil
             }
-
+            
+            self.postRecentlyClosedTabsDidChange()
             return snapshot
         }
     }
-
+    
     @discardableResult
     func removeRecentlyClosedTab(id: UUID) -> Bool {
         let didRemove = stateQueue.sync {
             guard self.executeLocked("BEGIN IMMEDIATE TRANSACTION;") else {
                 return false
             }
-
+            
             guard self.fetchRecentlyClosedTabLocked(id: id) != nil,
                   self.deleteRecentlyClosedTabLocked(id: id) else {
                 _ = self.executeLocked("ROLLBACK TRANSACTION;")
                 return false
             }
-
+            
             guard self.executeLocked("COMMIT TRANSACTION;") else {
                 _ = self.executeLocked("ROLLBACK TRANSACTION;")
                 return false
             }
-
+            
             return true
         }
-
+        
         guard didRemove else {
             return false
         }
         
         NavigationHistoryStore.shared.removeThumbnails(for: id)
+        postRecentlyClosedTabsDidChange()
         return true
     }
-
+    
     @discardableResult
     func clearRecentlyClosedTabs() -> Bool {
         let tabIDs = stateQueue.sync {
             guard self.executeLocked("BEGIN IMMEDIATE TRANSACTION;") else {
                 return nil as [UUID]?
             }
-
+            
             let tabIDs = self.fetchRecentlyClosedTabIDsLocked()
             guard self.deleteAllRecentlyClosedTabsLocked() else {
                 _ = self.executeLocked("ROLLBACK TRANSACTION;")
                 return nil
             }
-
+            
             guard self.executeLocked("COMMIT TRANSACTION;") else {
                 _ = self.executeLocked("ROLLBACK TRANSACTION;")
                 return nil
             }
-
+            
             return tabIDs
         }
-
+        
         guard let tabIDs else {
             return false
         }
-
+        
         tabIDs.forEach { tabID in
             NavigationHistoryStore.shared.removeThumbnails(for: tabID)
         }
+        postRecentlyClosedTabsDidChange()
         return true
     }
-
+    
+    private func postRecentlyClosedTabsDidChange() {
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .recentlyClosedTabsDidChange, object: self)
+        }
+    }
+    
     // MARK: - Storage
-
+    
     private func prepareStorageLocked() {
         try? fileManager.createDirectory(at: storage.directoryURL, withIntermediateDirectories: true)
         try? fileManager.createDirectory(at: storage.thumbnailCacheDirectoryURL, withIntermediateDirectories: true)
     }
-
+    
     private func openDatabaseLocked() {
         guard database == nil else {
             return
         }
-
+        
         var database: OpaquePointer?
         let flags = SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX
         guard sqlite3_open_v2(storage.databaseURL.path, &database, flags, nil) == SQLITE_OK else {
@@ -431,22 +529,22 @@ final class TabManagementStore {
             assertionFailure("Failed to open TabManagement database")
             return
         }
-
+        
         self.database = database
     }
-
+    
     private func configureDatabaseLocked() {
         guard database != nil else {
             return
         }
-
+        
         _ = executeLocked("PRAGMA foreign_keys = ON;")
         _ = executeLocked("PRAGMA journal_mode = WAL;")
         _ = executeLocked("PRAGMA synchronous = NORMAL;")
         _ = executeLocked("PRAGMA temp_store = MEMORY;")
         sqlite3_busy_timeout(database, 2_500)
     }
-
+    
     private func createSchemaLocked() {
         let sql = """
         CREATE TABLE IF NOT EXISTS tab_state (
@@ -456,7 +554,7 @@ final class TabManagementStore {
             selected_tab_mode TEXT NOT NULL,
             last_tab_overview TEXT NOT NULL
         );
-
+        
         CREATE TABLE IF NOT EXISTS tabs (
             id TEXT PRIMARY KEY,
             title TEXT NOT NULL,
@@ -468,9 +566,17 @@ final class TabManagementStore {
             is_private INTEGER NOT NULL,
             position INTEGER NOT NULL
         );
-
+        
         CREATE INDEX IF NOT EXISTS idx_tabs_private_position ON tabs(is_private, position ASC);
-
+        
+        CREATE TABLE IF NOT EXISTS windows (
+            id TEXT PRIMARY KEY,
+            scene_id TEXT,
+            selected_regular_tab_id TEXT,
+            selected_private_tab_id TEXT,
+            selected_tab_mode TEXT NOT NULL
+        );
+        
         CREATE TABLE IF NOT EXISTS recently_closed_tabs (
             id TEXT PRIMARY KEY,
             title TEXT NOT NULL,
@@ -478,22 +584,25 @@ final class TabManagementStore {
             tab_session_state TEXT
         );
         """
-
+        
         _ = executeLocked(sql)
         ensureColumnLocked(name: "created_at", table: "tabs", definition: "REAL")
         ensureColumnLocked(name: "opened_from", table: "tabs", definition: "TEXT")
         ensureColumnLocked(name: "tab_session_state", table: "tabs", definition: "TEXT")
         ensureColumnLocked(name: "is_muted", table: "tabs", definition: "INTEGER NOT NULL DEFAULT 0")
         ensureColumnLocked(name: "tab_session_state", table: "recently_closed_tabs", definition: "TEXT")
+        ensureColumnLocked(name: "window_id", table: "tabs", definition: "TEXT")
+        _ = executeLocked("CREATE INDEX IF NOT EXISTS idx_tabs_window_position ON tabs(window_id, is_private, position ASC);")
+        moveTabsWithoutWindowLocked()
     }
-
+    
     // MARK: - Schema Migration
-
+    
     private func ensureColumnLocked(name: String, table: String, definition: String) {
         guard let statement = prepareStatementLocked("PRAGMA table_info(\(table));") else {
             return
         }
-
+        
         var hasColumn = false
         while sqlite3_step(statement) == SQLITE_ROW {
             if string(from: statement, at: 1) == name {
@@ -502,14 +611,42 @@ final class TabManagementStore {
             }
         }
         sqlite3_finalize(statement)
-
+        
         guard !hasColumn else {
             return
         }
-
+        
         _ = executeLocked("ALTER TABLE \(table) ADD COLUMN \(name) \(definition);")
     }
-
+    
+    private func moveTabsWithoutWindowLocked() {
+        guard let statement = prepareStatementLocked(
+            """
+            INSERT INTO windows (id, scene_id, selected_regular_tab_id, selected_private_tab_id, selected_tab_mode)
+            SELECT ?, NULL, selected_regular_tab_id, selected_private_tab_id, selected_tab_mode
+            FROM tab_state
+            WHERE id = 1
+              AND EXISTS (SELECT 1 FROM tabs WHERE window_id IS NULL);
+            """
+        ) else {
+            return
+        }
+        
+        let windowID = UUID().uuidString
+        bind(windowID, to: statement, at: 1)
+        let didInsertWindow = sqlite3_step(statement) == SQLITE_DONE && sqlite3_changes(database) > 0
+        sqlite3_finalize(statement)
+        
+        guard didInsertWindow,
+              let statement = prepareStatementLocked("UPDATE tabs SET window_id = ? WHERE window_id IS NULL;") else {
+            return
+        }
+        
+        bind(windowID, to: statement, at: 1)
+        sqlite3_step(statement)
+        sqlite3_finalize(statement)
+    }
+    
     private func ensureStateRowLocked() {
         let state = persistedStateLocked()
         _ = saveStateLocked(
@@ -519,9 +656,9 @@ final class TabManagementStore {
             lastTabOverview: state.lastTabOverview
         )
     }
-
+    
     // MARK: - Persisted State
-
+    
     private func persistedStateLocked() -> PersistedState {
         let defaultState = PersistedState(
             selectedRegularTabID: nil,
@@ -529,7 +666,7 @@ final class TabManagementStore {
             selectedTabMode: .regular,
             lastTabOverview: .regular
         )
-
+        
         guard let statement = prepareStatementLocked(
             """
             SELECT selected_regular_tab_id, selected_private_tab_id, selected_tab_mode, last_tab_overview
@@ -540,15 +677,15 @@ final class TabManagementStore {
         ) else {
             return defaultState
         }
-
+        
         defer {
             sqlite3_finalize(statement)
         }
-
+        
         guard sqlite3_step(statement) == SQLITE_ROW else {
             return defaultState
         }
-
+        
         return PersistedState(
             selectedRegularTabID: optionalString(from: statement, at: 0).flatMap { UUID(uuidString: $0) },
             selectedPrivateTabID: optionalString(from: statement, at: 1).flatMap { UUID(uuidString: $0) },
@@ -556,7 +693,7 @@ final class TabManagementStore {
             lastTabOverview: LastTabOverview(rawValue: string(from: statement, at: 3)) ?? .regular
         )
     }
-
+    
     private func saveStateLocked(
         selectedRegularTabID: UUID?,
         selectedPrivateTabID: UUID?,
@@ -576,44 +713,236 @@ final class TabManagementStore {
         ) else {
             return false
         }
-
+        
         defer {
             sqlite3_finalize(statement)
         }
-
+        
         bindOptional(selectedRegularTabID?.uuidString, to: statement, at: 1)
         bindOptional(selectedPrivateTabID?.uuidString, to: statement, at: 2)
         bind(selectedTabMode.rawValue, to: statement, at: 3)
         bind(lastTabOverview.rawValue, to: statement, at: 4)
         return sqlite3_step(statement) == SQLITE_DONE
     }
-
+    
+    // MARK: - Window Persistence
+    
+    private func fetchWindowLocked(sceneID: String?) -> PersistedWindow? {
+        return fetchWindowsLocked().first { $0.sceneID == sceneID }
+    }
+    
+    private func fetchWindowLocked(id: UUID) -> PersistedWindow? {
+        return fetchWindowsLocked().first { $0.id == id }
+    }
+    
+    private func fetchWindowsLocked() -> [PersistedWindow] {
+        guard let statement = prepareStatementLocked(
+            """
+            SELECT id, scene_id, selected_regular_tab_id, selected_private_tab_id, selected_tab_mode
+            FROM windows
+            ORDER BY rowid ASC;
+            """
+        ) else {
+            return []
+        }
+        
+        defer {
+            sqlite3_finalize(statement)
+        }
+        
+        var windows: [PersistedWindow] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            guard let id = UUID(uuidString: string(from: statement, at: 0)) else {
+                continue
+            }
+            
+            windows.append(
+                PersistedWindow(
+                    id: id,
+                    sceneID: optionalString(from: statement, at: 1),
+                    selectedRegularTabID: optionalString(from: statement, at: 2).flatMap { UUID(uuidString: $0) },
+                    selectedPrivateTabID: optionalString(from: statement, at: 3).flatMap { UUID(uuidString: $0) },
+                    selectedTabMode: TabMode(rawValue: string(from: statement, at: 4)) ?? .regular
+                )
+            )
+        }
+        
+        return windows
+    }
+    
+    private func insertWindowLocked(sceneID: String) -> UUID {
+        let windowID = UUID()
+        guard let statement = prepareStatementLocked(
+            """
+            INSERT INTO windows (id, scene_id, selected_tab_mode)
+            VALUES (?, ?, ?);
+            """
+        ) else {
+            return windowID
+        }
+        
+        defer {
+            sqlite3_finalize(statement)
+        }
+        
+        bind(windowID.uuidString, to: statement, at: 1)
+        bind(sceneID, to: statement, at: 2)
+        bind(TabMode.regular.rawValue, to: statement, at: 3)
+        sqlite3_step(statement)
+        return windowID
+    }
+    
+    private func linkWindowLocked(_ windowID: UUID, toSceneID sceneID: String) -> Bool {
+        guard let statement = prepareStatementLocked("UPDATE windows SET scene_id = ? WHERE id = ?;") else {
+            return false
+        }
+        
+        defer {
+            sqlite3_finalize(statement)
+        }
+        
+        bind(sceneID, to: statement, at: 1)
+        bind(windowID.uuidString, to: statement, at: 2)
+        return sqlite3_step(statement) == SQLITE_DONE
+    }
+    
+    private func saveWindowSelectionLocked(
+        windowID: UUID,
+        selectedRegularTabID: UUID?,
+        selectedPrivateTabID: UUID?,
+        selectedTabMode: TabMode
+    ) -> Bool {
+        guard let statement = prepareStatementLocked(
+            """
+            UPDATE windows
+            SET selected_regular_tab_id = ?, selected_private_tab_id = ?, selected_tab_mode = ?
+            WHERE id = ?;
+            """
+        ) else {
+            return false
+        }
+        
+        defer {
+            sqlite3_finalize(statement)
+        }
+        
+        bindOptional(selectedRegularTabID?.uuidString, to: statement, at: 1)
+        bindOptional(selectedPrivateTabID?.uuidString, to: statement, at: 2)
+        bind(selectedTabMode.rawValue, to: statement, at: 3)
+        bind(windowID.uuidString, to: statement, at: 4)
+        return sqlite3_step(statement) == SQLITE_DONE
+    }
+    
+    private func deleteWindowLocked(_ windowID: UUID) -> Bool {
+        guard deleteTabsLocked(windowID: windowID),
+              let statement = prepareStatementLocked("DELETE FROM windows WHERE id = ?;") else {
+            return false
+        }
+        
+        defer {
+            sqlite3_finalize(statement)
+        }
+        
+        bind(windowID.uuidString, to: statement, at: 1)
+        return sqlite3_step(statement) == SQLITE_DONE
+    }
+    
+    // MARK: - Fork Persistence Helpers
+    
+    private func cancelPendingPersistLocked(windowID: UUID) {
+        pendingPersistWorkItems.removeValue(forKey: windowID)?.cancel()
+        persistGenerations[windowID, default: 0] += 1
+    }
+    
+    private func persistWindowTabsLocked(
+        _ tabs: [PersistedTab],
+        windowID: UUID,
+        selectedRegularTabID: UUID?
+    ) {
+        // The window may have been closed while this write was pending.
+        guard fetchWindowLocked(id: windowID) != nil,
+              executeLocked("BEGIN IMMEDIATE TRANSACTION;") else {
+            return
+        }
+        
+        guard deleteTabsLocked(windowID: windowID),
+              saveWindowSelectionLocked(
+                windowID: windowID,
+                selectedRegularTabID: selectedRegularTabID,
+                selectedPrivateTabID: nil,
+                selectedTabMode: .regular
+              ),
+              insertTabsLocked(tabs, windowID: windowID, isPrivate: false) else {
+            _ = executeLocked("ROLLBACK TRANSACTION;")
+            return
+        }
+        
+        guard executeLocked("COMMIT TRANSACTION;") else {
+            _ = executeLocked("ROLLBACK TRANSACTION;")
+            return
+        }
+    }
+    
+    /// Deletes private tabs written by upstream builds or earlier versions.
+    private func purgePersistedPrivateTabsLocked() {
+        guard let statement = prepareStatementLocked("SELECT id FROM tabs WHERE is_private = 1;") else {
+            return
+        }
+        var privateTabIDs: [UUID] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            if let id = UUID(uuidString: string(from: statement, at: 0)) {
+                privateTabIDs.append(id)
+            }
+        }
+        sqlite3_finalize(statement)
+        
+        guard executeLocked("BEGIN IMMEDIATE TRANSACTION;") else {
+            return
+        }
+        guard executeLocked("DELETE FROM tabs WHERE is_private = 1;"),
+              executeLocked(
+                "UPDATE windows SET selected_private_tab_id = NULL, selected_tab_mode = 'regular';"
+              ),
+              executeLocked(
+                "UPDATE tab_state SET selected_private_tab_id = NULL, selected_tab_mode = 'regular' WHERE id = 1;"
+              ),
+              executeLocked("COMMIT TRANSACTION;") else {
+            _ = executeLocked("ROLLBACK TRANSACTION;")
+            return
+        }
+        
+        privateTabIDs.forEach { tabID in
+            try? fileManager.removeItem(at: thumbnailFileURL(for: tabID))
+        }
+    }
+    
     // MARK: - Tab Queries
-
-    private func fetchTabsLocked(isPrivate: Bool) -> [TabSnapshot] {
+    
+    private func fetchTabsLocked(windowID: UUID, isPrivate: Bool) -> [TabSnapshot] {
         guard let statement = prepareStatementLocked(
             """
             SELECT id, title, url, created_at, tab_session_state, is_muted, opened_from
             FROM tabs
-            WHERE is_private = ?
+            WHERE window_id = ? AND is_private = ?
             ORDER BY position ASC;
             """
         ) else {
             return []
         }
-
+        
         defer {
             sqlite3_finalize(statement)
         }
-
-        sqlite3_bind_int64(statement, 1, isPrivate ? 1 : 0)
-
+        
+        bind(windowID.uuidString, to: statement, at: 1)
+        sqlite3_bind_int64(statement, 2, isPrivate ? 1 : 0)
+        
         var tabs: [TabSnapshot] = []
         while sqlite3_step(statement) == SQLITE_ROW {
             guard let id = UUID(uuidString: string(from: statement, at: 0)) else {
                 continue
             }
-
+            
             tabs.append(
                 TabSnapshot(
                     id: id,
@@ -628,72 +957,29 @@ final class TabManagementStore {
                 )
             )
         }
-
+        
         return tabs
     }
-
-    private func fetchTabIDsLocked(olderThan date: Date, isPrivate: Bool) -> Set<UUID> {
-        guard let statement = prepareStatementLocked(
-            """
-            SELECT id
-            FROM tabs
-            WHERE is_private = ?
-              AND created_at IS NOT NULL
-              AND created_at < ?;
-            """
-        ) else {
+    
+    private func fetchTabIDsLocked() -> Set<UUID> {
+        guard let statement = prepareStatementLocked("SELECT id FROM tabs;") else {
             return []
         }
-
+        
         defer {
             sqlite3_finalize(statement)
         }
-
-        sqlite3_bind_int64(statement, 1, isPrivate ? 1 : 0)
-        sqlite3_bind_double(statement, 2, date.timeIntervalSince1970)
-
+        
         var tabIDs = Set<UUID>()
         while sqlite3_step(statement) == SQLITE_ROW {
-            guard let id = UUID(uuidString: string(from: statement, at: 0)) else {
-                continue
+            if let id = UUID(uuidString: string(from: statement, at: 0)) {
+                tabIDs.insert(id)
             }
-
-            tabIDs.insert(id)
         }
-
+        
         return tabIDs
     }
-
-    private func searchTabsLocked(matching query: String, limit: Int, isPrivate: Bool) -> [TabSnapshot] {
-        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !normalizedQuery.isEmpty, limit > 0 else {
-            return []
-        }
-
-        let strippedQuery = URLUtils.normalizedURLMatchString(from: normalizedQuery)
-        let tabs = fetchTabsLocked(isPrivate: isPrivate)
-        var matches: [TabSnapshot] = []
-        matches.reserveCapacity(min(limit, tabs.count))
-
-        for tab in tabs {
-            let title = tab.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            let urlValue = tab.url?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            let strippedURL = URLUtils.normalizedURLMatchString(from: urlValue)
-            let titleMatches = !title.isEmpty && title.contains(normalizedQuery)
-            let urlMatches = !strippedURL.isEmpty && !strippedQuery.isEmpty && strippedURL.hasPrefix(strippedQuery)
-            guard titleMatches || urlMatches else {
-                continue
-            }
-
-            matches.append(tab)
-            if matches.count >= limit {
-                break
-            }
-        }
-
-        return matches
-    }
-
+    
     private func fetchRecentlyClosedTabsLocked(limit: Int) -> [RecentlyClosedTabSnapshot] {
         guard limit > 0,
               let statement = prepareStatementLocked(
@@ -706,19 +992,19 @@ final class TabManagementStore {
               ) else {
             return []
         }
-
+        
         defer {
             sqlite3_finalize(statement)
         }
-
+        
         sqlite3_bind_int64(statement, 1, Int64(limit))
-
+        
         var tabs: [RecentlyClosedTabSnapshot] = []
         while sqlite3_step(statement) == SQLITE_ROW {
             guard let id = UUID(uuidString: string(from: statement, at: 0)) else {
                 continue
             }
-
+            
             tabs.append(
                 RecentlyClosedTabSnapshot(
                     id: id,
@@ -728,10 +1014,10 @@ final class TabManagementStore {
                 )
             )
         }
-
+        
         return tabs
     }
-
+    
     private func fetchRecentlyClosedTabLocked(id: UUID) -> RecentlyClosedTabSnapshot? {
         guard let statement = prepareStatementLocked(
             """
@@ -743,18 +1029,18 @@ final class TabManagementStore {
         ) else {
             return nil
         }
-
+        
         defer {
             sqlite3_finalize(statement)
         }
-
+        
         bind(id.uuidString, to: statement, at: 1)
-
+        
         guard sqlite3_step(statement) == SQLITE_ROW,
               let id = UUID(uuidString: string(from: statement, at: 0)) else {
             return nil
         }
-
+        
         return RecentlyClosedTabSnapshot(
             id: id,
             title: string(from: statement, at: 1),
@@ -762,7 +1048,7 @@ final class TabManagementStore {
             tabSessionState: optionalString(from: statement, at: 3)
         )
     }
-
+    
     private func fetchRecentlyClosedTabIDsLocked() -> [UUID] {
         guard let statement = prepareStatementLocked(
             """
@@ -772,94 +1058,52 @@ final class TabManagementStore {
         ) else {
             return []
         }
-
+        
         defer {
             sqlite3_finalize(statement)
         }
-
+        
         var tabIDs: [UUID] = []
         while sqlite3_step(statement) == SQLITE_ROW {
             guard let id = UUID(uuidString: string(from: statement, at: 0)) else {
                 continue
             }
-
+            
             tabIDs.append(id)
         }
-
+        
         return tabIDs
     }
-
+    
     // MARK: - Tab Persistence
-
-    private func persistTabsLocked(
-        _ tabs: [PersistedTab],
-        selectedRegularTabID: UUID?,
-        selectedTabMode: TabMode
-    ) {
-        let lastTabOverview = persistedStateLocked().lastTabOverview
-
-        guard executeLocked("BEGIN IMMEDIATE TRANSACTION;") else {
-            return
+    
+    private func deleteTabsLocked(windowID: UUID) -> Bool {
+        guard let statement = prepareStatementLocked("DELETE FROM tabs WHERE window_id = ?;") else {
+            return false
         }
-        guard executeLocked("DELETE FROM tabs;"),
-              saveStateLocked(
-                selectedRegularTabID: selectedRegularTabID,
-                selectedPrivateTabID: nil,
-                selectedTabMode: selectedTabMode,
-                lastTabOverview: lastTabOverview
-              ),
-              insertTabsLocked(tabs, isPrivate: false) else {
-            _ = executeLocked("ROLLBACK TRANSACTION;")
-            return
+        
+        defer {
+            sqlite3_finalize(statement)
         }
-        guard executeLocked("COMMIT TRANSACTION;") else {
-            _ = executeLocked("ROLLBACK TRANSACTION;")
-            return
-        }
-        pruneThumbCacheLocked(validTabIDs: Set(tabs.map(\.id)))
+        
+        bind(windowID.uuidString, to: statement, at: 1)
+        return sqlite3_step(statement) == SQLITE_DONE
     }
-
-    private func purgePersistedPrivateTabsLocked() -> [UUID] {
-        let privateTabIDs = fetchTabsLocked(isPrivate: true).map(\.id)
-        guard !privateTabIDs.isEmpty || persistedStateLocked().selectedPrivateTabID != nil else {
-            return []
-        }
-
-        let state = persistedStateLocked()
-        guard executeLocked("BEGIN IMMEDIATE TRANSACTION;"),
-              executeLocked("DELETE FROM tabs WHERE is_private = 1;"),
-              saveStateLocked(
-                selectedRegularTabID: state.selectedRegularTabID,
-                selectedPrivateTabID: nil,
-                selectedTabMode: .regular,
-                lastTabOverview: state.lastTabOverview
-              ),
-              executeLocked("COMMIT TRANSACTION;") else {
-            _ = executeLocked("ROLLBACK TRANSACTION;")
-            return []
-        }
-
-        privateTabIDs.forEach { tabID in
-            let thumbnailURL = thumbnailFileURL(for: tabID)
-            try? fileManager.removeItem(at: thumbnailURL)
-        }
-        return privateTabIDs
-    }
-
-    private func insertTabsLocked(_ tabs: [PersistedTab], isPrivate: Bool) -> Bool {
+    
+    private func insertTabsLocked(_ tabs: [PersistedTab], windowID: UUID, isPrivate: Bool) -> Bool {
         guard let statement = prepareStatementLocked(
             """
-            INSERT INTO tabs (id, title, url, created_at, tab_session_state, is_muted, is_private, position, opened_from)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+            INSERT OR REPLACE INTO tabs (id, title, url, created_at, tab_session_state, is_muted, is_private, position, opened_from, window_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
             """
         ) else {
             return false
         }
-
+        
         defer {
             sqlite3_finalize(statement)
         }
-
+        
         for (index, tab) in tabs.enumerated() {
             sqlite3_reset(statement)
             sqlite3_clear_bindings(statement)
@@ -872,14 +1116,16 @@ final class TabManagementStore {
             sqlite3_bind_int64(statement, 7, isPrivate ? 1 : 0)
             sqlite3_bind_int64(statement, 8, Int64(index))
             bindOptional(tab.openerTabID?.uuidString, to: statement, at: 9)
+            bind(windowID.uuidString, to: statement, at: 10)
             
             guard sqlite3_step(statement) == SQLITE_DONE else {
                 return false
             }
         }
-
+        
         return true
     }
+    
     private func insertRecentlyClosedTabLocked(
         id: UUID,
         title: String,
@@ -898,18 +1144,18 @@ final class TabManagementStore {
         ) else {
             return false
         }
-
+        
         defer {
             sqlite3_finalize(statement)
         }
-
+        
         bind(id.uuidString, to: statement, at: 1)
         bind(title, to: statement, at: 2)
         bindOptional(url, to: statement, at: 3)
         bindOptional(tabSessionState, to: statement, at: 4)
         return sqlite3_step(statement) == SQLITE_DONE
     }
-
+    
     private func pruneRecentlyClosedTabsLocked() -> [UUID]? {
         guard let statement = prepareStatementLocked(
             """
@@ -921,31 +1167,31 @@ final class TabManagementStore {
         ) else {
             return nil
         }
-
+        
         defer {
             sqlite3_finalize(statement)
         }
-
+        
         sqlite3_bind_int64(statement, 1, Int64(recentlyClosedTabLimit))
-
+        
         var expiredTabIDs: [UUID] = []
         while sqlite3_step(statement) == SQLITE_ROW {
             guard let id = UUID(uuidString: string(from: statement, at: 0)) else {
                 continue
             }
-
+            
             expiredTabIDs.append(id)
         }
-
+        
         for tabID in expiredTabIDs {
             guard deleteRecentlyClosedTabLocked(id: tabID) else {
                 return nil
             }
         }
-
+        
         return expiredTabIDs
     }
-
+    
     private func deleteRecentlyClosedTabLocked(id: UUID) -> Bool {
         guard let statement = prepareStatementLocked(
             """
@@ -955,29 +1201,29 @@ final class TabManagementStore {
         ) else {
             return false
         }
-
+        
         defer {
             sqlite3_finalize(statement)
         }
-
+        
         bind(id.uuidString, to: statement, at: 1)
         return sqlite3_step(statement) == SQLITE_DONE
     }
-
+    
     private func deleteAllRecentlyClosedTabsLocked() -> Bool {
         return executeLocked("DELETE FROM recently_closed_tabs;")
     }
-
+    
     // MARK: - Thumbnails
-
+    
     private func loadThumbnailLocked(for tabID: UUID) -> UIImage? {
         guard let data = try? Data(contentsOf: thumbnailFileURL(for: tabID)) else {
             return nil
         }
-
+        
         return UIImage(data: data)
     }
-
+    
     private func pruneThumbCacheLocked(validTabIDs: Set<UUID>) {
         guard let fileURLs = try? fileManager.contentsOfDirectory(
             at: storage.thumbnailCacheDirectoryURL,
@@ -986,7 +1232,7 @@ final class TabManagementStore {
         ) else {
             return
         }
-
+        
         for fileURL in fileURLs {
             guard let tabID = UUID(uuidString: fileURL.deletingPathExtension().lastPathComponent),
                   validTabIDs.contains(tabID) else {
@@ -995,20 +1241,20 @@ final class TabManagementStore {
             }
         }
     }
-
+    
     private func thumbnailFileURL(for tabID: UUID) -> URL {
         return storage.thumbnailCacheDirectoryURL
             .appendingPathComponent(tabID.uuidString, isDirectory: false)
             .appendingPathExtension("png")
     }
-
+    
     // MARK: - SQLite
-
+    
     private func executeLocked(_ sql: String) -> Bool {
         guard let database else {
             return false
         }
-
+        
         var errorPointer: UnsafeMutablePointer<Int8>?
         let result = sqlite3_exec(database, sql, nil, nil, &errorPointer)
         if let errorPointer {
@@ -1016,12 +1262,12 @@ final class TabManagementStore {
         }
         return result == SQLITE_OK
     }
-
+    
     private func prepareStatementLocked(_ sql: String) -> OpaquePointer? {
         guard let database else {
             return nil
         }
-
+        
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK else {
             if let statement {
@@ -1029,53 +1275,53 @@ final class TabManagementStore {
             }
             return nil
         }
-
+        
         return statement
     }
-
+    
     private func bind(_ value: String, to statement: OpaquePointer?, at index: Int32) {
         sqlite3_bind_text(statement, index, value, -1, sqliteTransient)
     }
-
+    
     private func bindOptional(_ value: String?, to statement: OpaquePointer?, at index: Int32) {
         guard let value else {
             sqlite3_bind_null(statement, index)
             return
         }
-
+        
         bind(value, to: statement, at: index)
     }
-
+    
     private func bindOptional(_ value: Date?, to statement: OpaquePointer?, at index: Int32) {
         guard let value else {
             sqlite3_bind_null(statement, index)
             return
         }
-
+        
         sqlite3_bind_double(statement, index, value.timeIntervalSince1970)
     }
-
+    
     private func string(from statement: OpaquePointer?, at index: Int32) -> String {
         guard let rawValue = sqlite3_column_text(statement, index) else {
             return ""
         }
-
+        
         return String(cString: rawValue)
     }
-
+    
     private func optionalString(from statement: OpaquePointer?, at index: Int32) -> String? {
         guard sqlite3_column_type(statement, index) != SQLITE_NULL else {
             return nil
         }
-
+        
         return string(from: statement, at: index)
     }
-
+    
     private func optionalDate(from statement: OpaquePointer?, at index: Int32) -> Date? {
         guard sqlite3_column_type(statement, index) != SQLITE_NULL else {
             return nil
         }
-
+        
         return Date(timeIntervalSince1970: sqlite3_column_double(statement, index))
     }
 }
