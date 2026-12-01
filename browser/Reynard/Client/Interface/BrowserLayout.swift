@@ -121,6 +121,6 @@ struct BrowserLayout: Equatable {
 extension BrowserLayout {
     /// Wide chrome for an unfolded phone whose horizontal size class is regular.
     static func expandedPhone(orientation: ViewportOrientation) -> BrowserLayout {
-        return pad(interfaceIdiom: .phone, orientation: orientation, isHalfSplitScreenOrSmaller: false)
+        return pad(interfaceIdiom: .phone, orientation: orientation, isNarrowPadLayout: false)
     }
 }

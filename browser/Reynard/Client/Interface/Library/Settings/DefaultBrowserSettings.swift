@@ -24,11 +24,12 @@ enum DefaultBrowserSettings {
         localized("Compatible signature required")
     }
 
-    static func open() {
+    static func open(in window: UIWindow?) {
         guard #available(iOS 14.0, *) else {
             AlertPresenter.show(
                 title: localized("Default Browser Unavailable"),
-                message: localized("iOS 14 or later is required to choose a third-party default browser.")
+                message: localized("iOS 14 or later is required to choose a third-party default browser."),
+                in: window
             )
             return
         }
@@ -39,6 +40,7 @@ enum DefaultBrowserSettings {
                 message: localized(
                     "This installation does not contain Apple's managed default-browser entitlement. Reynard can open incoming links, but it will not appear in the system browser list until it is signed with that entitlement."
                 ),
+                in: window,
                 buttons: [
                     AlertPresenter.Button(
                         title: NSLocalizedString("Cancel", comment: ""),
