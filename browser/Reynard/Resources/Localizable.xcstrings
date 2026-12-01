@@ -12207,8 +12207,8 @@
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": ""
+            "state": "translated",
+            "value": "自定义工具栏"
           }
         },
         "zh-Hant": {
@@ -17819,8 +17819,8 @@
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": ""
+            "state": "translated",
+            "value": "已添加的项目"
           }
         },
         "zh-Hant": {
@@ -20206,8 +20206,8 @@
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": ""
+            "state": "translated",
+            "value": "菜单"
           }
         },
         "zh-Hant": {
@@ -20486,8 +20486,8 @@
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": ""
+            "state": "translated",
+            "value": "更多项目"
           }
         },
         "zh-Hant": {
@@ -28207,8 +28207,8 @@
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": ""
+            "state": "translated",
+            "value": "恢复默认工具栏布局"
           }
         },
         "zh-Hant": {
@@ -35579,8 +35579,8 @@
         },
         "zh-Hans": {
           "stringUnit": {
-            "state": "needs_review",
-            "value": ""
+            "state": "translated",
+            "value": "工具栏"
           }
         },
         "zh-Hant": {
