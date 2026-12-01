@@ -255,12 +255,13 @@ requireText(
 );
 requireText(
   tabStore,
-  "purgePersistedHistories(keeping:",
-  "orphaned private navigation histories are not purged on startup"
+  "removeLegacyNavigationHistory(",
+  "navigation histories written by older versions are not removed on startup"
 );
+requireText(tabStore, "PRAGMA secure_delete = ON;", "deleted private tab rows can linger in free pages");
 requireText(
   tabStore,
-  "pendingPersistWorkItem.perform()",
+  "workItem.perform()",
   "background session flushing does not execute the delayed tab-state write"
 );
 
@@ -839,8 +840,8 @@ requireText(
   "failed add-on icon loads are retried in a refresh loop"
 );
 requireText(
-  read("browser/Reynard/Client/Interface/Library/Settings/Sections/DataManagement/ClearBrowsingData/ClearBrowsingDataViewController.swift"),
-  "TabManagementStore.shared.clearPersistedSession()",
+  read("browser/Reynard/Client/Windows/BrowserWindowManager.swift"),
+  "clearedTabIDs.forEach { tabStore.removeRecentlyClosedTab(id: $0) }",
   "clearing opened tabs leaves restorable recently closed tabs and tab sessions"
 );
 rejectText(
