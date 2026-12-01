@@ -57,6 +57,7 @@ final class BrowserWindowManager {
     
     func disconnect(_ window: BrowserWindow) {
         windows.removeAll { $0 === window }
+        tabStore.flushPendingWrites()
         window.browser.tabManager.discardAllTabs()
     }
     
@@ -69,16 +70,18 @@ final class BrowserWindowManager {
     // MARK: - Tabs
     
     func removeAllTabs() {
+        let clearedTabIDs = browsers.flatMap { $0.tabManager.regularTabs.map(\.id) }
         for browser in browsers {
             browser.tabManager.removeAllTabs(mode: .regular)
             browser.tabManager.removeAllTabs(mode: .private)
         }
         // [reynard-browser-zh] removeAllTabs records regular tabs as recently
         // closed. Clearing open tabs must not leave them restorable, so drop
-        // those records and the stored session before the replacement tabs are
-        // created. Both calls are ordered on the store's serial queue after the
-        // writes queued above.
-        tabStore.clearRecentlyClosedTabs()
+        // only those records (tabs closed earlier stay in Recently Closed) and
+        // the stored session before the replacement tabs are created. These
+        // calls are ordered on the store's serial queue after the writes
+        // queued above.
+        clearedTabIDs.forEach { tabStore.removeRecentlyClosedTab(id: $0) }
         tabStore.clearPersistedSession()
         for browser in browsers {
             browser.tabManager.createTab(selecting: true, mode: .regular)

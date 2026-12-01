@@ -839,7 +839,11 @@ final class BrowserViewController: UIViewController {
             return
         }
         
-        NavigationHistoryStore.shared.invalidateThumbnails()
+        // [reynard-browser-zh] The store is shared by every window; only this
+        // window's previews depend on its web content size.
+        (tabManager.regularTabs + tabManager.privateTabs).forEach {
+            NavigationHistoryStore.shared.removeThumbnails(for: $0.id)
+        }
         updateNavigationButtons()
     }
     

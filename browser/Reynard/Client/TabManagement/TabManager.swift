@@ -868,7 +868,9 @@ final class TabManager: NSObject {
         
         for tab in discardedTabs {
             tab.sessionHandler.cancelFaviconUpdate()
-            sessionManager.discard(tab.session, forTab: tab.id, keepingHistory: true)
+            // [reynard-browser-zh] Private tabs are never restored, so their
+            // back/forward thumbnails must not outlive the window.
+            sessionManager.discard(tab.session, forTab: tab.id, keepingHistory: !tab.isPrivate)
         }
     }
     

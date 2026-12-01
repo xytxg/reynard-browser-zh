@@ -537,6 +537,9 @@ final class TabManagementStore {
         
         _ = executeLocked("PRAGMA foreign_keys = ON;")
         _ = executeLocked("PRAGMA journal_mode = WAL;")
+        // [reynard-browser-zh] Overwrite deleted rows so purged private tabs
+        // and cleared sessions do not linger in free pages.
+        _ = executeLocked("PRAGMA secure_delete = ON;")
         _ = executeLocked("PRAGMA synchronous = NORMAL;")
         _ = executeLocked("PRAGMA temp_store = MEMORY;")
         sqlite3_busy_timeout(database, 2_500)
@@ -911,6 +914,13 @@ final class TabManagementStore {
         privateTabIDs.forEach { tabID in
             try? fileManager.removeItem(at: thumbnailFileURL(for: tabID))
         }
+        guard !privateTabIDs.isEmpty else {
+            return
+        }
+        // Rewrite the database once so rows written by older builds are not
+        // left in the WAL file or in pages freed before secure_delete existed.
+        _ = executeLocked("PRAGMA wal_checkpoint(TRUNCATE);")
+        _ = executeLocked("VACUUM;")
     }
     
     // MARK: - Tab Queries

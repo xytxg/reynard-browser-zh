@@ -15,6 +15,10 @@ final class NavigationHistoryStore {
     private let keptEntriesPerSide = 5
     private let encodingQueue = DispatchQueue(label: "com.minh-ton.Reynard.NavigationHistoryStore.EncodingQueue", qos: .utility)
     private var thumbnails: [UUID: [GeckoSessionHistoryIdentifier: Data]] = [:]
+    // [reynard-browser-zh] Bumped on removal so a late encode cannot bring
+    // back thumbnails of a closed tab or after data was cleared.
+    private var tabGenerations: [UUID: Int] = [:]
+    private var globalGeneration = 0
     
     // MARK: - Thumbnails
     
@@ -36,12 +40,18 @@ final class NavigationHistoryStore {
             keptEntries.formUnion(history[lowerBound...upperBound])
         }
         
+        let tabGeneration = tabGenerations[tabID, default: 0]
+        let globalGeneration = self.globalGeneration
         encodingQueue.async {
             guard let thumbnailData = image.jpegData(compressionQuality: self.thumbnailJPEGQuality) else {
                 return
             }
             
             DispatchQueue.main.async {
+                guard self.tabGenerations[tabID, default: 0] == tabGeneration,
+                      self.globalGeneration == globalGeneration else {
+                    return
+                }
                 var tabThumbnails = self.thumbnails[tabID, default: [:]].filter { keptEntries.contains($0.key) }
                 tabThumbnails[entry] = thumbnailData
                 self.thumbnails[tabID] = tabThumbnails
@@ -52,9 +62,11 @@ final class NavigationHistoryStore {
     
     func invalidateThumbnails() {
         thumbnails.removeAll()
+        globalGeneration += 1
     }
     
     func removeThumbnails(for tabID: UUID) {
         thumbnails.removeValue(forKey: tabID)
+        tabGenerations[tabID, default: 0] += 1
     }
 }

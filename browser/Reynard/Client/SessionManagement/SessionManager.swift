@@ -189,15 +189,17 @@ final class SessionManager {
                 return
             }
             defer {
+                // [reynard-browser-zh] Tab snapshots are debounced; write them
+                // out even when a session flush fails.
+                tabStore.flushPendingWrites()
                 endSessionStateBackgroundTask()
             }
-            do {
-                for session in sessions where session.isOpen() {
+            for session in sessions where session.isOpen() {
+                do {
                     try await session.flushSessionState()
+                } catch {
+                    NSLog("Failed to persist session state before suspension: %@", "\(error)")
                 }
-                tabStore.flushPendingWrites()
-            } catch {
-                NSLog("Failed to persist session state before suspension: %@", "\(error)")
             }
         }
     }
