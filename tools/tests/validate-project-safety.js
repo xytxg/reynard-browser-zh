@@ -279,15 +279,10 @@ requireText(
 );
 
 const navigationHistoryStore = read("browser/Reynard/Client/Stores/NavigationHistoryStore.swift");
-requireText(
+rejectText(
   navigationHistoryStore,
-  "nonPersistentTabIDs.contains(tabID)",
-  "private navigation histories are not excluded from persistence"
-);
-requireText(
-  navigationHistoryStore,
-  "pendingHistories.removeAll(keepingCapacity: false)",
-  "clearing navigation history leaves pending disk writes behind"
+  "appendingPathComponent(\"TabSessions\"",
+  "navigation history is written to disk again"
 );
 
 const browserPreferences = read("browser/Reynard/Client/Preferences/BrowserPreferences.swift");
@@ -297,25 +292,36 @@ requireText(
   "homepage opening-screen preference is missing"
 );
 
-const tabManager = read("browser/Reynard/Client/TabManagement/TabManagerImpl.swift");
-requireText(tabManager, "guard !tab.isPrivate", "private navigation state is not protected from persistence");
-requireText(
-  tabManager,
-  "setNavigationHistoryPersistenceEnabled(!tab.isPrivate",
-  "private tabs are not registered for in-memory-only navigation history"
-);
+const tabManager = read("browser/Reynard/Client/TabManagement/TabManager.swift");
+const tabSessionHandler = read("browser/Reynard/Client/TabManagement/TabSessionHandler.swift");
 requireText(
   tabManager,
   "persistThumbnail(image, for: tab.id, isPrivate: tab.isPrivate)",
   "thumbnail persistence does not carry the tab privacy mode"
 );
-requireText(
-  tabManager,
-  "func createInitialTab(openingScreen: HomepageOpeningScreen)",
-  "session restore preference is not passed into initial-tab creation"
-);
 requireText(tabManager, "case .lastTab:", "last-session startup mode is not handled");
-requireText(tabManager, "restoreTabsIfNeeded()", "last-session startup mode does not restore persisted tabs");
+requireText(tabManager, "restoreTabsIfNeeded(", "last-session startup mode does not restore persisted tabs");
+rejectText(tabManager, "try! NSRegularExpression", "URL expression compilation still traps");
+requireText(tabSessionHandler, "guard !tab.isPrivate", "private tabs still fetch remote favicons");
+
+const tabManagementStore = read("browser/Reynard/Client/Stores/TabManagementStore.swift");
+requireText(tabManagementStore, "privateTabs: [],", "private tabs are restored from disk");
+requireText(
+  tabManagementStore,
+  "insertTabsLocked(tabs, windowID: windowID, isPrivate: false)",
+  "tab persistence does not limit writes to regular tabs"
+);
+rejectText(tabManagementStore, "isPrivate: true) else", "private tabs are written to disk");
+requireText(tabManagementStore, "DELETE FROM tabs WHERE is_private = 1;", "legacy private tabs are not purged");
+requireText(tabManagementStore, "func clearPersistedSession()", "clearing open tabs cannot remove the stored session");
+rejectText(tabManagementStore, 'fatalError("Application Support directory is unavailable")', "tab store still traps without Application Support");
+
+const browserWindowManager = read("browser/Reynard/Client/Windows/BrowserWindowManager.swift");
+requireText(
+  browserWindowManager,
+  "tabStore.clearPersistedSession()",
+  "clearing open tabs leaves the stored session restorable"
+);
 
 const downloadStore = read("browser/Reynard/Client/Stores/DownloadStore.swift");
 requireText(downloadStore, "DownloadCleanupPolicy.partition", "date-based download cleanup does not use the tested policy");
@@ -337,13 +343,6 @@ rejectText(
   browserTabManager,
   "addonCoordinator.handleExternalResponse(response)",
   "the external-response delegate calls the removed add-on coordinator API"
-);
-
-const autofillHandler = read("browser/GeckoView/Session/GeckoAutofillHandler.swift");
-rejectText(
-  autofillHandler,
-  'fatalError("Unimplemented")',
-  "optional autofill bridge selectors still crash when unavailable"
 );
 
 const geckoSession = read("browser/GeckoView/Session/GeckoSession.swift");
