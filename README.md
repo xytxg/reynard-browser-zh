@@ -26,6 +26,26 @@ Unlike other browsers on iOS that are forced to use Apple's **WebKit** engine (i
 
 This project is mainly for users on older iOS versions who are stuck with an outdated version of WebKit. Because WebKit is bundled with the OS, these devices cannot receive engine updates and often fail to load modern websites. By using Gecko, which is kept up to date independently, Reynard allows these sites to work again. Users on newer iOS versions can also use the browser if they want an alternative to WebKit, including Firefox add-ons and other Gecko-exclusive features.
 
+<table>
+  <tr>
+    <td>
+      <img width=150 src="https://github.com/user-attachments/assets/62568ad7-c84c-4623-a560-f679c2a47755"><br>
+    </td>
+    <td>
+      <img width=150 src="https://github.com/user-attachments/assets/4c43cda8-5451-4876-9556-2529a36e0e62"><br>
+    </td>
+    <td>
+      <img width=150 src="https://github.com/user-attachments/assets/d213427d-c207-4129-82b4-a19b091072e0"><br>
+    </td>
+    <td>
+      <img width=150 src="https://github.com/user-attachments/assets/f0e7b590-63be-44cf-87c2-c790c59bd915"><br>
+    </td>
+    <td>
+      <img width=150 src="https://github.com/user-attachments/assets/6015bbc0-727c-4fca-9756-3ec3d256f162"><br>
+    </td>
+  </tr>
+</table>
+
 ## Installation
 
 The latest Simplified Chinese source builds are available on this repository's [Releases](https://github.com/xytxg/reynard-browser-zh/releases) page. These IPA files are unsigned and must be signed with a compatible sideloading method before installation. iOS 27 validates engine libraries before `main()` runs, so packaging normalizes the extensionless upstream `XUL` binary to `XUL.dylib` and rewrites its load commands for recursive signing tools. Please note that this project is still in beta, so expect bugs and missing features.
@@ -76,94 +96,6 @@ Release descriptions contain only the latest section from `CHANGELOG.md` and the
 ### Jailbroken (iOS 13+)
 
 Sideload the `Reynard-Jailbroken.ipa` build using [Filza File Manager](https://www.tigisoftware.com/default/?page_id=78) with [AppSync Unified](https://github.com/akemin-dayo/AppSync) on a **jailbroken device**. You will also benefit from automatic JIT enablement and better performance.
-
-## Preview
-
-### Historical iOS 14 preview (iPhone 6S Plus, 14.1)
-
-These screenshots were made with an older Reynard build. Current builds retain the iOS 13 deployment target.
-
-<table>
-  <tr>
-    <th colspan="2">github.com</th>
-    <th colspan="2">chatgpt.com</th>
-    <th colspan="2">apple.com</th>
-  </tr>
-  <tr>
-    <td align="center">Safari</td>
-    <td align="center">Reynard</td>
-    <td align="center">Safari</td>
-    <td align="center">Reynard</td>
-    <td align="center">Safari</td>
-    <td align="center">Reynard</td>
-  </tr>
-  <tr>
-    <td>
-      <img width=150 src="https://github.com/user-attachments/assets/d89f4385-c478-4aea-aa9d-6c9fca72252b"><br>
-    </td>
-    <td>
-      <img width=150 src="https://github.com/user-attachments/assets/917ee435-39cb-469d-835f-8e69f9e13d03"><br>
-    </td>
-    <td>
-      <img width=150 src="https://github.com/user-attachments/assets/1a68024e-83d4-489c-a576-26d5ea43011c"><br>
-    </td>
-    <td>
-      <img width=150 src="https://github.com/user-attachments/assets/6880b1ac-63f9-421f-a373-5d69c5745cd7"><br>
-    </td>
-    <td>
-      <img width=150 src="https://github.com/user-attachments/assets/d237118e-be3b-43d1-b14c-032784b43571"><br>
-    </td>
-    <td>
-      <img width=150 src="https://github.com/user-attachments/assets/9f799569-d712-44d0-918a-21d523874c6e"><br>
-    </td>
-  </tr>
-</table>
-
-### iOS 15 (iPhone 7, 15.8.6)
-
-<table>
-  <tr>
-    <td>
-      <img width=150 src="https://github.com/user-attachments/assets/a7f1b302-51b6-4afe-a2ce-35b518e5b761"><br>
-    </td>
-    <td>
-      <img width=150 src="https://github.com/user-attachments/assets/f5dbfba5-c1a8-4729-bd7d-b96a7ace1237"><br>
-    </td>
-    <td>
-      <img width=150 src="https://github.com/user-attachments/assets/986c8cfb-7979-4f4b-9305-73ebd1a87b19"><br>
-    </td>
-    <td>
-      <img width=150 src="https://github.com/user-attachments/assets/544ff493-6807-4b2f-b526-6d34f029e1d3"><br>
-    </td>
-    <td>
-      <img width=150 src="https://github.com/user-attachments/assets/31ef9486-8631-4d0e-ad9a-1281d513151f"><br>
-    </td>
-  </tr>
-</table>
-
-### iOS 26 (iPhone 13 mini, 26.1)
-
-Reynard also works great on the latest version of iOS!
-
-<table>
-  <tr>
-    <td>
-      <img width=150 src="https://github.com/user-attachments/assets/974e8ce1-f798-4bef-bac1-621ee535c5ee"><br>
-    </td>
-    <td>
-      <img width=150 src="https://github.com/user-attachments/assets/1429c985-f439-4e58-9385-0eefef4add4c"><br>
-    </td>
-    <td>
-      <img width=150 src="https://github.com/user-attachments/assets/a9eeaf68-828f-4ead-b619-8b9914e0ed2c"><br>
-    </td>
-    <td>
-      <img width=150 src="https://github.com/user-attachments/assets/bbc08422-4bf3-4928-933e-71cdad551fed"><br>
-    </td>
-    <td>
-      <img width=150 src="https://github.com/user-attachments/assets/cf01d298-a8d2-49ea-a557-7b1bbd1d893a"><br>
-    </td>
-  </tr>
-</table>
 
 ## Building
 

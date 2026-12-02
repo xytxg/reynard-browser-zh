@@ -63,7 +63,7 @@ struct GeneralSettingsSection {
         let destination: UIViewController
         switch Row.allCases[index] {
         case .defaultBrowser:
-            DefaultBrowserSettings.open()
+            DefaultBrowserSettings.open(in: viewController.view.window)
             return
         case .addons:
             destination = AddonsPreferencesViewController()

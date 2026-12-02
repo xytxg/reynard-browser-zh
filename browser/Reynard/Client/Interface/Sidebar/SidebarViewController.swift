@@ -113,7 +113,8 @@ final class SidebarViewController: UISplitViewController, UISplitViewControllerD
     }
     
     func collapse(from sourceView: UIView?) {
-        guard let sourceView,
+        guard !UIAccessibility.isReduceMotionEnabled,
+              let sourceView,
               contentController.sidebarContentViewController.isViewLoaded,
               let containerView = viewIfLoaded,
               let snapshot = sourceView.snapshotView(afterScreenUpdates: false) else {
@@ -275,7 +276,7 @@ final class SidebarViewController: UISplitViewController, UISplitViewControllerD
     private var usesOverlaySplitBehavior: Bool {
         let browserLayout = contentController.sidebarContentLayout
         return browserLayout.orientation == .portrait
-        || (contentController.isSidebarOverlayLayout && browserLayout.chromeMode != .compact)
+        || (BrowserLayout.isSidebarOverlayLayout(in: view) && browserLayout.chromeMode != .compact)
     }
     
     private func updateSplitBehavior() {

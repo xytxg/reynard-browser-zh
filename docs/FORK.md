@@ -33,30 +33,30 @@
 | 字段 | 值 |
 | --- | --- |
 | 上游仓库 | `https://github.com/minh-ton/reynard-browser` |
-| 已合并到的上游提交 | `fde6cbfe292adc98e4de417e6381e41481780779`（Reynard 0.22.0） |
+| 已合并到的上游提交 | `337bc70141cbe52f2a6d57ff50f051f12041a53e`（Reynard 0.23.3） |
 | 上一次基线 | `bade4045b23905e2b378f34abcd6ef2bf8fc4be0` |
-| Gecko | `FIREFOX_160_0_RELEASE`，固定提交 `2887d9de1f69c0e9776413da80e7ba0d1225dd9b` |
-| 合并日期 | 2026-11-17（同步分支 `sync/upstream-0.22.0`） |
-| 方式 | `6114ed61..25aa6da1`、`25aa6da1..55919a66`、`55919a66..860bb6f4`、`860bb6f4..6e84bfca`、`6e84bfca..e5276402`、`e5276402..072dc3a5`、`072dc3a5..8ded3486`、`8ded3486..bade4045`、`bade4045..fde6cbfe` 九段 `git format-patch` + `git am -3` |
+| Gecko | `FIREFOX_161_0_RELEASE`，固定提交 `9c70d5d48c866afc2e581d6b7ff6de98a1371d99` |
+| 合并日期 | 2026-12-01（同步分支 `sync/upstream-0.23.3`） |
+| 方式 | `6114ed61..25aa6da1`、`25aa6da1..55919a66`、`55919a66..860bb6f4`、`860bb6f4..6e84bfca`、`6e84bfca..e5276402`、`e5276402..072dc3a5`、`072dc3a5..8ded3486`、`8ded3486..bade4045`、`bade4045..fde6cbfe`、`fde6cbfe..337bc701` 十段 `git format-patch` + `git am -3` |
 
 各版本的同步内容见 [`CHANGELOG.md`](../CHANGELOG.md)。
 
 ### 2. 汉化
 
 当 iOS 首选语言为简体中文时自动使用中文，英文资源保留。数字由
-`node tools/tests/validate-localizations.js` 输出，并与上游同一基线（`fde6cbfe`）的同名字符串表逐键比对得出
-（统计时本仓库为同步分支 `sync/upstream-0.22.0`；上游表中值为空的 `zh-Hans` 按“缺少中文”计）。校验脚本会检查每个键都有 `zh-Hans` 译文、占位符一致，
+`node tools/tests/validate-localizations.js` 输出，并与上游同一基线（`337bc701`）的同名字符串表逐键比对得出
+（统计时本仓库为同步分支 `sync/upstream-0.23.3`；上游表中值为空的 `zh-Hans` 按“缺少中文”计）。校验脚本会检查每个键都有 `zh-Hans` 译文、占位符一致，
 以及源码中 `NSLocalizedString` 的键都已收录。
 
 | 范围 | 文件 | 条数 | 其中来自本分支 |
 | --- | --- | --- | --- |
-| 应用界面 | `browser/Reynard/Resources/Localizable.xcstrings` | 593（全部有中文） | 新增中文 165 条（57 条为上游目录中没有的键，108 条为上游缺少中文的键，其中 1 条是本次同步的插件更新状态），并修订上游中文 15 条；其余 413 条沿用上游中文 |
+| 应用界面 | `browser/Reynard/Resources/Localizable.xcstrings` | 599（全部有中文） | 新增中文 171 条（57 条为上游目录中没有的键，114 条为上游缺少中文的键，其中 6 条是本次同步的工具栏自定义文字），并修订上游中文 15 条；其余 413 条沿用上游中文 |
 | 附加组件 | `browser/Reynard/Client/Interface/Addons/AddonLocalizable.xcstrings` | 72 | 0（上游自带中文，本分支只做校验） |
 | 设置 | `browser/Reynard/Client/Interface/Library/Settings/SettingsLocalizable.xcstrings` | 50 | 9（均为上游目录中没有的键） |
 | 网页错误页 | `browser/Reynard/Client/Interface/ContentView/WebContentErrorLocalizable.xcstrings` | 69 | 0（上游 `6c8ca44d`，即本仓库 `de6f0ef1`，随错误页一同带来 Firefox 中文译文；本分支在 `e769b573` 中把该表纳入校验） |
 | 系统权限说明与显示名 | 3 个 `zh-Hans.lproj/InfoPlist.strings`（主应用 7 条、OpenIn 扩展 1 条、Helper 扩展 1 条） | 9 | 9（上游没有这些文件） |
 
-四个字符串表合计 784 条，`InfoPlist.strings` 另有 9 条。本分支的中文工作量以“来自本分支”一列为准，
+四个字符串表合计 790 条，`InfoPlist.strings` 另有 9 条。本分支的中文工作量以“来自本分支”一列为准，
 不应把上游已提供的中文计入。
 
 ### 3. 修复与加固
@@ -87,6 +87,7 @@
 7. 私密标签页、选择状态、导航历史和缩略图不写入会话数据库，并清理旧版遗留的私密数据。
    文件：`browser/Reynard/Client/Stores/TabManagementStore.swift`、`NavigationHistoryStore.swift`、
    `browser/Reynard/Client/SessionManagement/SessionManager.swift` 等；提交：`41c84d88`、`b29693c0`、`49fb7ef1`。
+   上游 0.23 起改为多窗口标签数据库、导航历史不再落盘后，这些保护已移植到按窗口保存的新结构（见第 16 条）。
 8. 清除已打开标签页时一并清除最近关闭的标签与持久化会话/缩略图；`BoundedURLDataLoader` 加锁消除竞态；
    附加组件图标加载失败不再循环刷新；`ZipArchiveReader` 修复悬空指针（该文件已随上游改用 ZIPFoundation 删除，限制见第 13 条）；后台音频保活失败后按指数退避重试。
    提交：`23abe1c2`。
@@ -110,6 +111,11 @@
     文件：`browser/Reynard/Client/UserData/` 下的 `UserDataImporter.swift`、`BookmarkHTMLParser.swift`、`HistoryJSONReader.swift`、`AddonDataFile.swift`、`AddonCatalog.swift`；提交：`e3c210d2`。
 15. 在其他应用中打开链接（上游 `bade4045`）：同一链接的加载与预导航回调共用一次确认；用户取消后，下一次页面导航前不再询问同一链接。
     文件：`browser/Reynard/Client/SessionManagement/Navigation/UniversalLinkManager.swift`；提交：`bc713714`。
+16. iPad 多窗口（上游 `9f9ae28e`）：私密标签页及其选择状态不写入按窗口保存的标签数据库，启动时清除旧数据，数据库启用 `secure_delete` 并在清理后重写；
+    每个窗口的标签快照延迟 0.4 秒合并写入，窗口关闭后不再写回，挂起前（即使某个会话写入失败）与窗口断开时强制写出；
+    启动时删除旧版写入的 `AppData/TabSessions` 导航历史；内存中的前进/后退缩略图在标签关闭或数据清除后不会被迟到的编码写回，调整一个窗口只清除该窗口的预览；
+    清除已打开的标签页只移除这些标签的最近关闭记录。
+    文件：`TabManagementStore.swift`、`NavigationHistoryStore.swift`、`BrowserWindowManager.swift`、`TabManager.swift`、`SessionManager.swift`；提交：`2ad1aac8`（合并时）、`6d764316`。
 
 所有上述约束由 `tools/tests/validate-project-safety.js` 做静态断言，PR 与 `main` 推送时运行。
 
@@ -171,11 +177,11 @@ The current baseline is recorded in [`.github/upstream-sync.json`](../.github/up
 | Field | Value |
 | --- | --- |
 | Upstream repository | `https://github.com/minh-ton/reynard-browser` |
-| Upstream commit merged up to | `fde6cbfe292adc98e4de417e6381e41481780779` (Reynard 0.22.0) |
+| Upstream commit merged up to | `337bc70141cbe52f2a6d57ff50f051f12041a53e` (Reynard 0.23.3) |
 | Previous baseline | `bade4045b23905e2b378f34abcd6ef2bf8fc4be0` |
-| Gecko | `FIREFOX_160_0_RELEASE`, pinned commit `2887d9de1f69c0e9776413da80e7ba0d1225dd9b` |
-| Integration date | 2026-11-17 (sync branch `sync/upstream-0.22.0`) |
-| Method | `git format-patch` + `git am -3` in nine ranges: `6114ed61..25aa6da1`, `25aa6da1..55919a66`, `55919a66..860bb6f4`, `860bb6f4..6e84bfca`, `6e84bfca..e5276402`, `e5276402..072dc3a5`, `072dc3a5..8ded3486`, `8ded3486..bade4045`, `bade4045..fde6cbfe` |
+| Gecko | `FIREFOX_161_0_RELEASE`, pinned commit `9c70d5d48c866afc2e581d6b7ff6de98a1371d99` |
+| Integration date | 2026-12-01 (sync branch `sync/upstream-0.23.3`) |
+| Method | `git format-patch` + `git am -3` in ten ranges: `6114ed61..25aa6da1`, `25aa6da1..55919a66`, `55919a66..860bb6f4`, `860bb6f4..6e84bfca`, `6e84bfca..e5276402`, `e5276402..072dc3a5`, `072dc3a5..8ded3486`, `8ded3486..bade4045`, `bade4045..fde6cbfe`, `fde6cbfe..337bc701` |
 
 What each sync brought in is listed in [`CHANGELOG.md`](../CHANGELOG.md) (in Chinese).
 
@@ -183,12 +189,12 @@ What each sync brought in is listed in [`CHANGELOG.md`](../CHANGELOG.md) (in Chi
 
 The app switches to Simplified Chinese when it is the preferred iOS language; English resources are kept. The numbers
 come from `node tools/tests/validate-localizations.js` and from a key-by-key comparison with the same string tables at the
-upstream baseline (`fde6cbfe`), counted on this repository's sync branch `sync/upstream-0.22.0` (an empty upstream `zh-Hans` value counts as missing). The script checks that every key has a
+upstream baseline (`337bc701`), counted on this repository's sync branch `sync/upstream-0.23.3` (an empty upstream `zh-Hans` value counts as missing). The script checks that every key has a
 `zh-Hans` value with matching placeholders and that every `NSLocalizedString` key used in the source is in a table.
 
 | Scope | File | Entries | Contributed by this fork |
 | --- | --- | --- | --- |
-| App UI | `browser/Reynard/Resources/Localizable.xcstrings` | 593 (all translated) | 165 new Chinese entries (57 keys not in the upstream table, 108 upstream keys without Chinese, 1 of them this sync's add-on update status) and 15 revised upstream translations; the other 413 use upstream's Chinese |
+| App UI | `browser/Reynard/Resources/Localizable.xcstrings` | 599 (all translated) | 171 new Chinese entries (57 keys not in the upstream table, 114 upstream keys without Chinese, 6 of them this sync's toolbar customization strings) and 15 revised upstream translations; the other 413 use upstream's Chinese |
 | Add-ons | `browser/Reynard/Client/Interface/Addons/AddonLocalizable.xcstrings` | 72 | 0 (upstream ships Chinese; the fork only validates it) |
 | Settings | `browser/Reynard/Client/Interface/Library/Settings/SettingsLocalizable.xcstrings` | 50 | 9 (all keys not in the upstream table) |
 | Web error pages | `browser/Reynard/Client/Interface/ContentView/WebContentErrorLocalizable.xcstrings` | 69 | 0 (upstream `6c8ca44d`, `de6f0ef1` in this repository, brought Firefox's Chinese with the error pages; the fork added the table to validation in `e769b573`) |
@@ -230,6 +236,8 @@ Changes this fork adds on top of upstream (paths are relative to the repository 
    data left by older versions is removed.
    Files: `browser/Reynard/Client/Stores/TabManagementStore.swift`, `NavigationHistoryStore.swift`,
    `browser/Reynard/Client/SessionManagement/SessionManager.swift` and others; commits `41c84d88`, `b29693c0`, `49fb7ef1`.
+   Since upstream 0.23 moved to a per-window tab database and stopped storing navigation history on disk, these
+   protections have been carried over to the new structure (see item 16).
 8. Clearing open tabs also clears recently closed tabs and persisted sessions/thumbnails; `BoundedURLDataLoader` is locked
    against a cancel/finish race; failed add-on icon loads no longer cause a refresh loop; a dangling pointer in
    `ZipArchiveReader` is fixed (the file was removed when upstream moved to ZIPFoundation; see item 13); background-audio keep-alive retries with exponential backoff. Commit `23abe1c2`.
@@ -259,6 +267,15 @@ Changes this fork adds on top of upstream (paths are relative to the repository 
 15. Opening links in other apps (upstream `bade4045`): the load and pre-navigation callbacks for one link share a single
     confirmation, and a declined link is not asked about again until the page navigates.
     File: `browser/Reynard/Client/SessionManagement/Navigation/UniversalLinkManager.swift`; commit `bc713714`.
+16. iPad multiple windows (upstream `9f9ae28e`): private tabs and their selection are not written to the per-window tab
+    database, legacy rows are purged at launch, and the database uses `secure_delete` and is rewritten after a purge. Each
+    window's tab snapshot is coalesced for 0.4 s, is never written back after the window closes, and is forced out before
+    suspension (even if one session flush fails) and when a window disconnects. The `AppData/TabSessions` navigation history
+    written by older versions is deleted at launch; in-memory back/forward thumbnails are not restored by a late encode after
+    the tab closed or data was cleared, and resizing one window only clears that window's previews. Clearing open tabs
+    removes only those tabs' Recently Closed records.
+    Files: `TabManagementStore.swift`, `NavigationHistoryStore.swift`, `BrowserWindowManager.swift`, `TabManager.swift`,
+    `SessionManager.swift`; commits `2ad1aac8` (during the merge), `6d764316`.
 
 These constraints are asserted statically by `tools/tests/validate-project-safety.js`, which runs on pull requests and
 pushes to `main`.

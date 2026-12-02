@@ -149,7 +149,6 @@ public class GeckoSession {
         set { mediaSessionHandler.setDelegate(newValue) }
     }
     public lazy var mediaSession = MediaSession(session: self)
-    private lazy var autofillHandler = GeckoAutofillHandler(session: self)
     
     public func notifyScreenOrientationChanged(to orientation: UIInterfaceOrientation) {
         window?.updateScreenOrientation(orientation.rawValue)
@@ -170,7 +169,6 @@ public class GeckoSession {
         printHandler,
         selectionActionHandler,
         mediaSessionHandler,
-        autofillHandler,
     ]
     
     // MARK: - Lifecycle
@@ -243,14 +241,12 @@ public class GeckoSession {
             ],
             isPrivateMode
         )
-        guard let engineView = window?.view() else {
+        if window?.view() == nil {
             NSLog("GeckoSession: window opened without a view; closing the incomplete session")
             window?.close()
             window = nil
             id = nil
-            return
         }
-        autofillHandler.attach(to: engineView)
     }
     
     public func isOpen() -> Bool { window != nil }
@@ -277,10 +273,6 @@ public class GeckoSession {
             return
         }
         
-        if let engineView = window.view() {
-            autofillHandler.detach(from: engineView)
-        }
-        autofillHandler.close()
         window.close()
         self.window = nil
         id = nil
@@ -333,6 +325,13 @@ public class GeckoSession {
     public func purgeHistory() {
         awaitsPurgedHistoryState = stateCache.history.count > 1
         dispatcher.dispatch(type: "GeckoView:PurgeHistory")
+    }
+    
+    public func adoptPreview(_ preview: GeckoSession) async throws {
+        _ = try await dispatcher.query(
+            type: "GeckoView:AdoptPreview",
+            message: ["previewSessionId": preview.id]
+        )
     }
     
     // MARK: - Full screen

@@ -173,7 +173,7 @@ final class UpdatesSettingsSection {
         case .updateNow:
             beginUpdate(from: viewController)
         case .checkNow:
-            checkForUpdates(stateDidChange: stateDidChange)
+            checkForUpdates(in: viewController.view.window, stateDidChange: stateDidChange)
         }
     }
 
@@ -190,7 +190,7 @@ final class UpdatesSettingsSection {
         return rows
     }
 
-    private func checkForUpdates(stateDidChange: @escaping () -> Void) {
+    private func checkForUpdates(in window: UIWindow?, stateDidChange: @escaping () -> Void) {
         BrowserUpdates.shared.checkForUpdates { result in
             stateDidChange()
             switch result {
@@ -200,7 +200,8 @@ final class UpdatesSettingsSection {
                     message: String(
                         format: NSLocalizedString("Reynard %@ is available to download.", comment: ""),
                         release.version
-                    )
+                    ),
+                    in: window
                 )
             case .upToDate:
                 let info = Bundle.main.infoDictionary
@@ -212,12 +213,14 @@ final class UpdatesSettingsSection {
                         format: NSLocalizedString("Version %@ (%@) is the latest available build.", comment: ""),
                         version,
                         build
-                    )
+                    ),
+                    in: window
                 )
             case .failure(let error):
                 AlertPresenter.show(
                     title: NSLocalizedString("Couldn’t Check for Updates", comment: ""),
-                    message: error.localizedDescription
+                    message: error.localizedDescription,
+                    in: window
                 )
             }
         }
@@ -227,7 +230,8 @@ final class UpdatesSettingsSection {
         guard let release = BrowserUpdates.shared.latestRelease else {
             AlertPresenter.show(
                 title: NSLocalizedString("Update Unavailable", comment: ""),
-                message: NSLocalizedString("Could not retrieve the download URL.", comment: "")
+                message: NSLocalizedString("Could not retrieve the download URL.", comment: ""),
+                in: viewController.view.window
             )
             return
         }
@@ -259,7 +263,8 @@ final class UpdatesSettingsSection {
               BrowserUpdatePolicy.isAllowedReleaseDownloadURL(checksumURL) else {
             AlertPresenter.show(
                 title: NSLocalizedString("Update Verification Unavailable", comment: ""),
-                message: UpdateDownloadError.missingChecksum.localizedDescription
+                message: UpdateDownloadError.missingChecksum.localizedDescription,
+                in: viewController.view.window
             )
             return
         }
@@ -573,7 +578,8 @@ final class UpdatesSettingsSection {
                 case .failure(let error):
                     AlertPresenter.show(
                         title: NSLocalizedString("Update Download Failed", comment: ""),
-                        message: error.localizedDescription
+                        message: error.localizedDescription,
+                        in: viewController.view.window
                     )
                 }
             }
