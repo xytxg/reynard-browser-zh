@@ -504,7 +504,7 @@ final class DownloadStore: NSObject {
         }
     }
 
-    func retry(id: UUID) {
+    func retry(id: UUID, initiatorID: UUID) {
         stateQueue.async {
             guard let index = self.persistedDownloads.firstIndex(where: { $0.id == id }),
                   self.persistedDownloads[index].canRetry == true,
@@ -516,6 +516,7 @@ final class DownloadStore: NSObject {
             let entry = self.persistedDownloads.remove(at: index)
             self.savePersistedDownloadsLocked()
             self.enqueueDownload(
+                initiatorID: initiatorID,
                 sourceURL: sourceURL,
                 originalURL: entry.originalURLString.flatMap(URL.init(string:)),
                 suggestedFileName: entry.fileName,

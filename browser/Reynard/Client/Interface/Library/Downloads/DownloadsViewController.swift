@@ -527,8 +527,12 @@ final class DownloadsViewController: UIViewController, UITableViewDataSource, UI
                 return UISwipeActionsConfiguration(actions: [deleteAction])
             }
 
-            let retryAction = UIContextualAction(style: .normal, title: NSLocalizedString("Retry", comment: "Download action")) { _, _, completion in
-                DownloadStore.shared.retry(id: item.id)
+            let retryAction = UIContextualAction(style: .normal, title: NSLocalizedString("Retry", comment: "Download action")) { [weak self] _, _, completion in
+                // Attribute the retry to this window so its toolbar shows the progress.
+                let initiatorID = self
+                    .flatMap { LibrarySharedUtils.resolvedBrowserViewController(from: $0) }?
+                    .downloadsCoordinator.initiatorID ?? UUID()
+                DownloadStore.shared.retry(id: item.id, initiatorID: initiatorID)
                 completion(true)
             }
             retryAction.backgroundColor = .systemBlue
