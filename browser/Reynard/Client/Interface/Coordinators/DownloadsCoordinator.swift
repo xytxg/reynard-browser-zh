@@ -24,7 +24,7 @@ final class DownloadsCoordinator {
     private weak var delegate: DownloadsCoordinatorDelegate?
     let initiatorID = UUID()
     private var confirmationQueue: [ConfirmationRequest] = []
-    private var isShowingConfirmationAlert = false
+    private var confirmationWindow: UIWindow?
     private var storeObserver: NSObjectProtocol?
     
     init(delegate: DownloadsCoordinatorDelegate) {
@@ -103,12 +103,13 @@ final class DownloadsCoordinator {
     }
     
     private func presentNextConfirmationAlertIfNeeded() {
-        guard !isShowingConfirmationAlert,
-              let request = confirmationQueue.first else {
+        guard confirmationWindow == nil,
+              let request = confirmationQueue.first,
+              let window = makeConfirmationWindow() else {
             return
         }
         
-        isShowingConfirmationAlert = true
+        confirmationWindow = window
 
         let sizeText: String
         if let expectedBytes = request.download.expectedBytes, expectedBytes > 0 {
@@ -126,7 +127,7 @@ final class DownloadsCoordinator {
         AlertPresenter.show(
             title: String(format: NSLocalizedString("Do you want to download \"%@\"?", comment: "File name"), request.download.fileName),
             message: details,
-            in: delegate?.downloadsConfirmationWindow,
+            in: window,
             buttons: [
                 AlertPresenter.Button(title: NSLocalizedString("Cancel", comment: ""), style: .cancel) { [weak self] in
                     self?.resolveConfirmation(shouldStartDownload: false)
@@ -139,14 +140,30 @@ final class DownloadsCoordinator {
         )
     }
     
+    private func makeConfirmationWindow() -> UIWindow? {
+        guard let browserWindow = delegate?.downloadsConfirmationWindow,
+              let windowScene = browserWindow.windowScene else {
+            return nil
+        }
+        
+        let window = UIWindow(windowScene: windowScene)
+        window.windowLevel = .alert
+        window.overrideUserInterfaceStyle = browserWindow.overrideUserInterfaceStyle
+        window.tintColor = browserWindow.tintColor
+        window.rootViewController = UIViewController()
+        window.isHidden = false
+        return window
+    }
+    
     private func resolveConfirmation(shouldStartDownload: Bool) {
+        confirmationWindow?.isHidden = true
+        confirmationWindow = nil
+        
         guard !confirmationQueue.isEmpty else {
-            isShowingConfirmationAlert = false
             return
         }
         
         let request = confirmationQueue.removeFirst()
-        isShowingConfirmationAlert = false
         request.completion(shouldStartDownload)
         
         DispatchQueue.main.async { [weak self] in
