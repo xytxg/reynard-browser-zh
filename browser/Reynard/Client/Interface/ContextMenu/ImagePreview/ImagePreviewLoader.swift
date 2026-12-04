@@ -13,7 +13,7 @@ struct ImagePreviewLoader {
     private static let maximumDataURLLength = 28 * 1024 * 1024
     private static let maximumPreviewPixelSize = 2048
 
-    static func image(from url: URL, in session: GeckoSession) async -> UIImage? {
+    static func image(from url: URL, in tab: Tab) async -> UIImage? {
         if url.isFileURL {
             guard let values = try? url.resourceValues(
                 forKeys: [.isRegularFileKey, .fileSizeKey]
@@ -32,15 +32,43 @@ struct ImagePreviewLoader {
             return imageFromDataURL(url.absoluteString)
         }
 
-        // Gecko performs the request with the page's principal, so
-        // same-origin blob: images can be fetched as well.
-        guard URLUtils.isWebURL(url) || url.scheme?.lowercased() == "blob",
-              let data = try? await session.fetchImageData(from: url),
-              data.count <= maximumSourceDataSize else {
+        guard URLUtils.isWebURL(url) || url.scheme?.lowercased() == "blob" else {
             return nil
         }
 
+        var request = WebRequest(uri: url.absoluteString)
+        request.referrer = tab.url
+        let flags: GeckoFetchFlags = tab.isPrivate ? .private : []
+        guard let body = try? await GeckoWebExecutor.fetch(request, flags: flags).body,
+              let data = await data(from: body) else {
+            return nil
+        }
         return decodedPreview(from: data)
+    }
+
+    /// Reads the response body, giving up once it exceeds the preview size cap.
+    private static func data(from stream: InputStream) async -> Data? {
+        let limit = maximumSourceDataSize
+        return await Task.detached { () -> Data? in
+            stream.open()
+            defer { stream.close() }
+
+            var data = Data()
+            var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+            while true {
+                let count = stream.read(&buffer, maxLength: buffer.count)
+                if count < 0 {
+                    return nil
+                }
+                if count == 0 {
+                    return data
+                }
+                if data.count + count > limit {
+                    return nil
+                }
+                data.append(buffer, count: count)
+            }
+        }.value
     }
 
     private static func imageFromDataURL(_ value: String) -> UIImage? {
