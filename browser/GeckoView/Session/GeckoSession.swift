@@ -255,6 +255,10 @@ public class GeckoSession {
         return window?.view()
     }
     
+    public func snapshot() -> UIImage? {
+        return window?.snapshot()
+    }
+    
     public func close() {
         contentDelegate = nil
         contentBlockingDelegate = nil
