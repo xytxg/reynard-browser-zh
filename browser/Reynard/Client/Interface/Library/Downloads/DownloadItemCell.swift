@@ -187,7 +187,7 @@ final class DownloadItemCell: UITableViewCell {
         case .failed, .cancelled:
             representedFileURL = nil
             representedDownloadID = item.id
-            statusLabel.text = item.failureDescription ?? (item.state == .failed ? NSLocalizedString("Download Failed", comment: "") : NSLocalizedString("Cancelled", comment: "Download state"))
+            statusLabel.text = item.state == .failed ? NSLocalizedString("Download Failed", comment: "") : NSLocalizedString("Cancelled", comment: "Download state")
             statusLabel.textColor = item.state == .failed ? .systemRed : .secondaryLabel
             progressView.isHidden = true
             progressView.progress = 0

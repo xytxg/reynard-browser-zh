@@ -36,40 +36,17 @@ struct ImagePreviewLoader {
             return nil
         }
 
+        let limit = maximumSourceDataSize
         var request = WebRequest(uri: url.absoluteString)
         request.referrer = tab.url
         let flags: GeckoFetchFlags = tab.isPrivate ? .private : []
         guard let body = try? await GeckoWebExecutor.fetch(request, flags: flags).body,
-              let data = await data(from: body) else {
+              let data = await Task.detached(operation: { body.readData(maximumLength: limit) }).value else {
             return nil
         }
         return decodedPreview(from: data)
     }
 
-    /// Reads the response body, giving up once it exceeds the preview size cap.
-    private static func data(from stream: InputStream) async -> Data? {
-        let limit = maximumSourceDataSize
-        return await Task.detached { () -> Data? in
-            stream.open()
-            defer { stream.close() }
-
-            var data = Data()
-            var buffer = [UInt8](repeating: 0, count: 64 * 1024)
-            while true {
-                let count = stream.read(&buffer, maxLength: buffer.count)
-                if count < 0 {
-                    return nil
-                }
-                if count == 0 {
-                    return data
-                }
-                if data.count + count > limit {
-                    return nil
-                }
-                data.append(buffer, count: count)
-            }
-        }.value
-    }
 
     private static func imageFromDataURL(_ value: String) -> UIImage? {
         guard value.utf8.count <= maximumDataURLLength,
