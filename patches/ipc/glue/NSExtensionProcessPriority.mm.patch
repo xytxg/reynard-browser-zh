@@ -3,7 +3,7 @@ new file mode 100644
 index 000000000000..baa15d613858
 --- /dev/null
 +++ b/ipc/glue/NSExtensionProcessPriority.mm
-@@ -0,0 +1,312 @@
+@@ -0,0 +1,315 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -275,7 +275,7 @@ index 000000000000..baa15d613858
 +
 +namespace mozilla::ipc {
 +
-+void NSExtensionProcessPriority::Register(pid_t aPid, bool aIsContent) {
++bool NSExtensionProcessPriority::Register(pid_t aPid, bool aIsContent) {
 +  static dispatch_once_t onceToken;
 +  dispatch_once(&onceToken, ^{
 +    dispatch_async(dispatch_get_main_queue(), ^{
@@ -283,6 +283,7 @@ index 000000000000..baa15d613858
 +    });
 +  });
 +
++  __block bool held = false;
 +  dispatch_sync(ProcessPriorityQueue(), ^{
 +    if (aIsContent) {
 +      sContentPriorities[@(aPid)] = @(PROCESS_PRIORITY_FOREGROUND);
@@ -291,7 +292,9 @@ index 000000000000..baa15d613858
 +    }
 +
 +    UpdateAssertion(@(aPid));
++    held = sAssertions[@(aPid)] != nil;
 +  });
++  return held;
 +}
 +
 +void NSExtensionProcessPriority::Unregister(pid_t aPid) {

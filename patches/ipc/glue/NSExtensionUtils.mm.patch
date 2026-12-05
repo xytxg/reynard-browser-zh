@@ -3,7 +3,7 @@ new file mode 100644
 index 000000000000..182916952278
 --- /dev/null
 +++ b/ipc/glue/NSExtensionUtils.mm
-@@ -0,0 +1,367 @@
+@@ -0,0 +1,373 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -190,16 +190,22 @@ index 000000000000..182916952278
 +        return;
 +      }
 +
-+      mozilla::ipc::NSExtensionProcessPriority::Register(
-+          connection.processIdentifier, aIsContent);
++      bool holdsOwnAssertion =
++          mozilla::ipc::NSExtensionProcessPriority::Register(
++              connection.processIdentifier, aIsContent);
 +
 +      // NSExtension holds a com.apple.extension.session assertion on the
 +      // child for the whole request. RunningBoard gives it the
 +      // UserInteractiveNonFocal CPU role and jetsam band 100, and it stops the
 +      // child from being suspended, whatever our own assertions ask for. We
 +      // drop it so only our assertions decide the child's priority. Register
-+      // must run first so the child always holds one of ours.
-+      [process->mExtension _dropAssertion];
++      // must run first so the child always holds one of ours. On iOS 13/14
++      // (no RunningBoard attributes) or when acquiring ours failed, the
++      // extension assertion is kept so the child is not suspended outright.
++      if (holdsOwnAssertion &&
++          [process->mExtension respondsToSelector:@selector(_dropAssertion)]) {
++        [process->mExtension _dropAssertion];
++      }
 +    }];
 +
 +    [mListener setDelegate:mListenerDelegate];

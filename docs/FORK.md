@@ -119,7 +119,7 @@
     文件：`TabManagementStore.swift`、`NavigationHistoryStore.swift`、`BrowserWindowManager.swift`、`TabManager.swift`、`SessionManager.swift`；提交：`2ad1aac8`（合并时）、`6d764316`。
 17. 下载改为流式传输（上游 `ad74d8f4`）：移植第 3 条的文件名清理与目录限制，下载清单逐条校验路径并保留备份，Documents 不可用时拒绝下载而不崩溃；
     “清除下载”只删除本应用记录的文件，不再清空整个 Downloads 目录；工具栏进度改用防溢出的汇总；扩展下载完成时不移动或删除未登记的路径；
-    确认框保留来源、大小与类型；附加组件安装（仅 HTTPS 的 addons.mozilla.org）先确认，读取上限 128 MiB 并做 ZIP 预检；私密标签页保存 PDF 使用私密网络上下文。
+    重试使用新的唯一文件名，暂停作废正在读取的一轮，私密下载记录只在内存中；确认框保留来源、大小与类型；附加组件安装（仅 HTTPS 的 addons.mozilla.org）先确认，读取上限 128 MiB 并做 ZIP 预检；私密标签页保存 PDF 使用私密网络上下文。
     文件：`DownloadStore.swift`、`DownloadManager.swift`、`DownloadsCoordinator.swift`、`AddonCoordinator.swift`、`ContentDelegate.swift`；提交：`ae9a4f5b`（合并时）、`5c1c079a`。
 
 所有上述约束由 `tools/tests/validate-project-safety.js` 做静态断言，PR 与 `main` 推送时运行。
@@ -287,6 +287,7 @@ Changes this fork adds on top of upstream (paths are relative to the repository 
     each download manifest entry is path-checked and a backup is kept, and downloads are refused instead of crashing when
     Documents is unavailable. Clearing downloads removes only files the app recorded rather than the whole Downloads folder;
     toolbar progress uses the overflow-safe sum; finishing an extension download never moves or deletes an unregistered path.
+    Retry uses a fresh unique name, pausing invalidates the transfer in flight, and private download records stay in memory.
     The confirmation keeps source, size and type; add-on installs (HTTPS addons.mozilla.org only) are confirmed first, read
     with a 128 MiB cap and ZIP-preflighted; saving a PDF from a private tab uses the private network context.
     Files: `DownloadStore.swift`, `DownloadManager.swift`, `DownloadsCoordinator.swift`, `AddonCoordinator.swift`,

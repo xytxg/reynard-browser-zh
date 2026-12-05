@@ -123,6 +123,15 @@ final class AddonCoordinator: NSObject, AddonEmbedderDelegate {
         ].joined(separator: "\n")
 
         return await withCheckedContinuation { continuation in
+            // UIKit drops a present() on a busy presenter without calling
+            // back, which would leave this install and its stream pending.
+            guard presenter.presentedViewController == nil,
+                  !presenter.isBeingDismissed,
+                  !presenter.isBeingPresented,
+                  presenter.view.window != nil else {
+                continuation.resume(returning: false)
+                return
+            }
             let alert = UIAlertController(
                 title: NSLocalizedString("Install Add-on?", comment: "Add-on source confirmation"),
                 message: details,

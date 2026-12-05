@@ -3,7 +3,7 @@ new file mode 100644
 index 000000000000..40ef1babadb9
 --- /dev/null
 +++ b/ipc/glue/NSExtensionProcessPriority.h
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,26 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this file,
 + * You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -21,7 +21,8 @@ index 000000000000..40ef1babadb9
 +
 +class NSExtensionProcessPriority {
 + public:
-+  static void Register(pid_t aPid, bool aIsContent);
++  // Returns whether one of our RunningBoard assertions now holds the child.
++  static bool Register(pid_t aPid, bool aIsContent);
 +  static void Unregister(pid_t aPid);
 +  static void SetProcessPriority(pid_t aPid, hal::ProcessPriority aPriority);
 +};

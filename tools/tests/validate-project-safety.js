@@ -341,6 +341,14 @@ rejectText(
   "unknown extension download paths are deleted"
 );
 
+requireText(downloadManager, "DownloadStore.shared.makeUniqueDestinationURL(for: entry.fileName)", "download retries reuse a file name they no longer own");
+requireText(downloadStore, ".filter { $0.isPrivate != true }", "private download records are written to the manifest");
+requireText(
+  read("patches/ipc/glue/NSExtensionUtils.mm.patch"),
+  "respondsToSelector:@selector(_dropAssertion)",
+  "the extension assertion is dropped without checking our own assertion or the selector"
+);
+
 const addonCoordinator = read("browser/Reynard/Client/Interface/Addons/AddonCoordinator.swift");
 requireText(
   addonCoordinator,

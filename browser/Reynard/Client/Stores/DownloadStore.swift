@@ -290,8 +290,21 @@ final class DownloadStore {
             backupData: try? Data(contentsOf: storage.manifestBackupFileURL),
             decode: decodedAndValidatedEntries(from:)
         )
-        persistedDownloads = recovery.entries.sorted { $0.addedAt > $1.addedAt }
-        if recovery.source != .primary {
+        // Private downloads are kept in memory only. Records an older build
+        // wrote are dropped at launch, and their partial files removed.
+        let privateEntries = recovery.entries.filter { $0.isPrivate == true }
+        for entry in privateEntries where entry.isUnfinished {
+            if let fileURL = DownloadFileSafety.containedFileURL(
+                forRelativePath: entry.relativePath,
+                in: storage.downloadsDirectoryURL
+            ) {
+                try? fileManager.removeItem(at: fileURL)
+            }
+        }
+        persistedDownloads = recovery.entries
+            .filter { $0.isPrivate != true }
+            .sorted { $0.addedAt > $1.addedAt }
+        if recovery.source != .primary || !privateEntries.isEmpty {
             writeManifestLocked(createBackup: false)
         }
     }
@@ -302,7 +315,11 @@ final class DownloadStore {
     
     private func writeManifestLocked(createBackup: Bool) {
         guard storageIsAvailable,
-              let data = try? JSONEncoder().encode(persistedDownloads.sorted { $0.addedAt > $1.addedAt }) else {
+              let data = try? JSONEncoder().encode(
+                  persistedDownloads
+                      .filter { $0.isPrivate != true }
+                      .sorted { $0.addedAt > $1.addedAt }
+              ) else {
             return
         }
         

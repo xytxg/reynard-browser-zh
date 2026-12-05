@@ -117,6 +117,7 @@ final class DownloadManager {
         stateQueue.sync {
             for entry in DownloadStore.shared.unfinishedEntries {
                 let download = self.makeDownload(from: entry)
+                download.downloadedBytes = DownloadStore.shared.resolvedFileSize(at: download.destinationURL) ?? 0
                 self.fetchDownloads[download.id] = download
                 if entry.effectiveState == .paused {
                     download.state = .paused
@@ -246,6 +247,7 @@ final class DownloadManager {
         stateQueue.async {
             if let download = self.fetchDownloads.removeValue(forKey: id) {
                 download.state = .cancelled
+                download.run += 1
                 download.response?.body?.close()
                 try? FileManager.default.removeItem(at: download.destinationURL)
                 DownloadStore.shared.save(
@@ -275,6 +277,11 @@ final class DownloadManager {
             }
             
             download.state = .paused
+            // Ends the running transfer: a read already in flight is
+            // discarded instead of being written after a quick resume.
+            download.run += 1
+            download.response?.body?.close()
+            download.response = nil
             download.bytesPerSecond = 0
             download.lastProgressSample = nil
             DownloadStore.shared.save(
@@ -301,6 +308,7 @@ final class DownloadManager {
             }
             
             download.state = .downloading
+            download.downloadedBytes = DownloadStore.shared.resolvedFileSize(at: download.destinationURL) ?? 0
             DownloadStore.shared.save(
                 self.makePersistedEntry(for: download, state: .inProgress)
             )
@@ -309,14 +317,20 @@ final class DownloadManager {
         }
     }
     
-    func retry(id: UUID) {
+    func retry(id: UUID, initiatorID: UUID = UUID()) {
         stateQueue.async {
             guard let entry = DownloadStore.shared.entry(id: id),
                   entry.effectiveState == .failed else {
                 return
             }
             
-            let download = self.makeDownload(from: entry)
+            // A failed record does not own its file name; another download
+            // may have finished under it since, so retry picks a free name.
+            let download = self.makeDownload(
+                from: entry,
+                initiatorID: initiatorID,
+                destinationURL: DownloadStore.shared.makeUniqueDestinationURL(for: entry.fileName)
+            )
             self.fetchDownloads[id] = download
             DownloadStore.shared.save(
                 self.makePersistedEntry(for: download, state: .inProgress)
@@ -328,13 +342,17 @@ final class DownloadManager {
     
     // MARK: - Transfers
     
-    private func makeDownload(from entry: DownloadStore.PersistedDownloadEntry) -> FetchDownload {
+    private func makeDownload(
+        from entry: DownloadStore.PersistedDownloadEntry,
+        initiatorID: UUID = UUID(),
+        destinationURL: URL? = nil
+    ) -> FetchDownload {
         return FetchDownload(
             id: entry.id,
-            initiatorID: UUID(),
+            initiatorID: initiatorID,
             url: entry.sourceURLString,
             isPrivate: entry.isPrivate ?? false,
-            destinationURL: DownloadStore.shared.fileURL(for: entry),
+            destinationURL: destinationURL ?? DownloadStore.shared.fileURL(for: entry),
             addedAt: entry.addedAt,
             mimeType: entry.mimeType,
             contentLength: nil,
@@ -378,6 +396,19 @@ final class DownloadManager {
                 stateQueue.sync {
                     failDownloadLocked(download, run: run)
                 }
+                return
+            }
+            // Keep the stream reachable so pause and cancel can close it, and
+            // drop it if the download was paused or cancelled meanwhile.
+            let isCurrent = stateQueue.sync { () -> Bool in
+                guard download.run == run, download.state == .downloading else {
+                    return false
+                }
+                download.response = fetchedResponse
+                return true
+            }
+            guard isCurrent else {
+                fetchedResponse.body?.close()
                 return
             }
             response = fetchedResponse
@@ -493,6 +524,12 @@ final class DownloadManager {
         var buffer = [UInt8](repeating: 0, count: 32 * 1024)
         while stateQueue.sync(execute: { download.state == .downloading && download.run == run }) {
             let count = input.read(&buffer, maxLength: buffer.count)
+            // Pause and cancel close the stream and bump the run; a read that
+            // returns afterwards belongs to a stale transfer and is dropped.
+            let isCurrent = stateQueue.sync { download.state == .downloading && download.run == run }
+            guard isCurrent else {
+                return .completed
+            }
             if count < 0 {
                 return usesFetch ? .failed : .streamClosed
             }
@@ -505,6 +542,9 @@ final class DownloadManager {
             }
             
             stateQueue.sync {
+                guard download.run == run else {
+                    return
+                }
                 updateProgressLocked(download, bytesRead: Int64(count))
             }
         }

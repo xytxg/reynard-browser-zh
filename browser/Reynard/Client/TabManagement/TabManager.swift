@@ -1024,10 +1024,20 @@ final class TabManager: NSObject {
     // MARK: - Session Suspension
     
     func suspendInactiveTabs() {
-        let suspendedTabs = (regularTabs + privateTabs)
+        var suspendedTabs = Array((regularTabs + privateTabs)
             .filter { $0 !== selectedTab && $0.session.isOpen() }
             .sorted { $0.state.selectionOrder > $1.state.selectionOrder }
-            .dropFirst(minimumActiveTabCount)
+            .dropFirst(minimumActiveTabCount))
+        // Closing every private session ends the private context, which
+        // signs the user out of private sites; keep the most recent one open.
+        if !privateTabs.contains(where: { tab in
+            tab.session.isOpen() && !suspendedTabs.contains(where: { $0 === tab })
+        }),
+           let keptPrivateTab = privateTabs
+            .filter({ $0.session.isOpen() })
+            .max(by: { $0.state.selectionOrder < $1.state.selectionOrder }) {
+            suspendedTabs.removeAll { $0 === keptPrivateTab }
+        }
         
         guard !suspendedTabs.isEmpty else {
             return

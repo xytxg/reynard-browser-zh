@@ -485,8 +485,12 @@ final class DownloadsViewController: UIViewController, UITableViewDataSource, UI
             }
             
             if item.state == .failed {
-                let tryAgainAction = UIContextualAction(style: .normal, title: NSLocalizedString("Try Again", comment: "Download action")) { _, _, completion in
-                    DownloadManager.shared.retry(id: item.id)
+                let tryAgainAction = UIContextualAction(style: .normal, title: NSLocalizedString("Try Again", comment: "Download action")) { [weak self] _, _, completion in
+                    // Attribute the retry to this window so its toolbar shows the progress.
+                    let initiatorID = self
+                        .flatMap { LibrarySharedUtils.resolvedBrowserViewController(from: $0) }?
+                        .downloadsCoordinator.initiatorID ?? UUID()
+                    DownloadManager.shared.retry(id: item.id, initiatorID: initiatorID)
                     completion(true)
                 }
                 tryAgainAction.backgroundColor = .systemBlue
