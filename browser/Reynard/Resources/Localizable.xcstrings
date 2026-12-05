@@ -80,6 +80,12 @@
             "state": "translated",
             "value": "\"%@\" can’t be downloaded because there isn’t enough storage available."
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存储空间不足，无法下载“%@”。"
+          }
         }
       }
     },
@@ -90,6 +96,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "\"%@\" has already been downloaded."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”已下载过。"
           }
         }
       }
@@ -14147,6 +14159,12 @@
             "state": "translated",
             "value": "Download Again"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再次下载"
+          }
         }
       }
     },
@@ -14156,6 +14174,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Download Again?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要再次下载吗？"
           }
         }
       }
@@ -22442,6 +22466,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not Enough Storage"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存储空间不足"
           }
         }
       }
@@ -31153,6 +31183,12 @@
             "state": "translated",
             "value": "Show in Files"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在“文件”中显示"
+          }
         }
       }
     },
@@ -35802,6 +35838,12 @@
             "state": "translated",
             "value": "Try Again"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重试"
+          }
         }
       }
     },
@@ -40272,134 +40314,6 @@
         }
       }
     },
-    "The download was interrupted when the app closed.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The download was interrupted when the app closed."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "应用关闭，下载已中断。"
-          }
-        }
-      }
-    },
-    "The server returned an error instead of a file.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The server returned an error instead of a file."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "服务器返回错误，无法下载文件。"
-          }
-        }
-      }
-    },
-    "Download failed in the browser engine.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Download failed in the browser engine."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "浏览器内核下载失败。"
-          }
-        }
-      }
-    },
-    "Couldn’t save the downloaded file.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t save the downloaded file."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法保存下载的文件。"
-          }
-        }
-      }
-    },
-    "Not enough storage space.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not enough storage space."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "存储空间不足。"
-          }
-        }
-      }
-    },
-    "Reynard doesn’t have permission to save this file.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reynard doesn’t have permission to save this file."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reynard 没有保存此文件的权限。"
-          }
-        }
-      }
-    },
-    "A network error interrupted the download.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A network error interrupted the download."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "网络错误导致下载中断。"
-          }
-        }
-      }
-    },
-    "The download could not be completed.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The download could not be completed."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法完成下载。"
-          }
-        }
-      }
-    },
     "Source: %@": {
       "localizations": {
         "en": {
@@ -40508,22 +40422,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "类型：%@"
-          }
-        }
-      }
-    },
-    "Retry": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retry"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重试"
           }
         }
       }
