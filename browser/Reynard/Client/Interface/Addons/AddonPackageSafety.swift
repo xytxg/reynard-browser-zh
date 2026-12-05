@@ -8,7 +8,7 @@
 import Foundation
 
 enum AddonPackageSafety {
-    private static let maximumPackageSize: Int64 = 128 * 1024 * 1024
+    static let maximumPackageSize: Int64 = 128 * 1024 * 1024
     private static let maximumUnpackedSize: UInt64 = 512 * 1024 * 1024
     private static let maximumEntries = 20_000
     private static let maximumDirectorySize = 32 * 1024 * 1024

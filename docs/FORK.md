@@ -33,30 +33,30 @@
 | 字段 | 值 |
 | --- | --- |
 | 上游仓库 | `https://github.com/minh-ton/reynard-browser` |
-| 已合并到的上游提交 | `337bc70141cbe52f2a6d57ff50f051f12041a53e`（Reynard 0.23.3） |
-| 上一次基线 | `bade4045b23905e2b378f34abcd6ef2bf8fc4be0` |
-| Gecko | `FIREFOX_161_0_RELEASE`，固定提交 `9c70d5d48c866afc2e581d6b7ff6de98a1371d99` |
-| 合并日期 | 2026-12-01（同步分支 `sync/upstream-0.23.3`） |
-| 方式 | `6114ed61..25aa6da1`、`25aa6da1..55919a66`、`55919a66..860bb6f4`、`860bb6f4..6e84bfca`、`6e84bfca..e5276402`、`e5276402..072dc3a5`、`072dc3a5..8ded3486`、`8ded3486..bade4045`、`bade4045..fde6cbfe`、`fde6cbfe..337bc701` 十段 `git format-patch` + `git am -3` |
+| 已合并到的上游提交 | `a48d085e755c8df21f799e6d94f87dd05d69639a`（Reynard 0.23.3，2026-12-05 提交） |
+| 上一次基线 | `337bc70141cbe52f2a6d57ff50f051f12041a53e` |
+| Gecko | `FIREFOX_161_0_1_RELEASE`，固定提交 `33d569888c777e03a147c8318550602589eca55d` |
+| 合并日期 | 2026-12-05（同步分支 `sync/upstream-161.0.1`） |
+| 方式 | `6114ed61..25aa6da1`、`25aa6da1..55919a66`、`55919a66..860bb6f4`、`860bb6f4..6e84bfca`、`6e84bfca..e5276402`、`e5276402..072dc3a5`、`072dc3a5..8ded3486`、`8ded3486..bade4045`、`bade4045..fde6cbfe`、`fde6cbfe..337bc701`、`337bc701..a48d085e` 十一段 `git format-patch` + `git am -3` |
 
 各版本的同步内容见 [`CHANGELOG.md`](../CHANGELOG.md)。
 
 ### 2. 汉化
 
 当 iOS 首选语言为简体中文时自动使用中文，英文资源保留。数字由
-`node tools/tests/validate-localizations.js` 输出，并与上游同一基线（`337bc701`）的同名字符串表逐键比对得出
-（统计时本仓库为同步分支 `sync/upstream-0.23.3`；上游表中值为空的 `zh-Hans` 按“缺少中文”计）。校验脚本会检查每个键都有 `zh-Hans` 译文、占位符一致，
+`node tools/tests/validate-localizations.js` 输出，并与上游同一基线（`a48d085e`）的同名字符串表逐键比对得出
+（统计时本仓库为同步分支 `sync/upstream-161.0.1`；上游表中值为空的 `zh-Hans` 按“缺少中文”计）。校验脚本会检查每个键都有 `zh-Hans` 译文、占位符一致，
 以及源码中 `NSLocalizedString` 的键都已收录。
 
 | 范围 | 文件 | 条数 | 其中来自本分支 |
 | --- | --- | --- | --- |
-| 应用界面 | `browser/Reynard/Resources/Localizable.xcstrings` | 599（全部有中文） | 新增中文 171 条（57 条为上游目录中没有的键，114 条为上游缺少中文的键，其中 6 条是本次同步的工具栏自定义文字），并修订上游中文 15 条；其余 413 条沿用上游中文 |
+| 应用界面 | `browser/Reynard/Resources/Localizable.xcstrings` | 597（全部有中文） | 新增中文 169 条（48 条为上游目录中没有的键，121 条为上游缺少中文的键，其中 7 条是本次同步的下载提示文字），并修订上游中文 15 条；其余 413 条沿用上游中文 |
 | 附加组件 | `browser/Reynard/Client/Interface/Addons/AddonLocalizable.xcstrings` | 72 | 0（上游自带中文，本分支只做校验） |
 | 设置 | `browser/Reynard/Client/Interface/Library/Settings/SettingsLocalizable.xcstrings` | 50 | 9（均为上游目录中没有的键） |
 | 网页错误页 | `browser/Reynard/Client/Interface/ContentView/WebContentErrorLocalizable.xcstrings` | 69 | 0（上游 `6c8ca44d`，即本仓库 `de6f0ef1`，随错误页一同带来 Firefox 中文译文；本分支在 `e769b573` 中把该表纳入校验） |
 | 系统权限说明与显示名 | 3 个 `zh-Hans.lproj/InfoPlist.strings`（主应用 7 条、OpenIn 扩展 1 条、Helper 扩展 1 条） | 9 | 9（上游没有这些文件） |
 
-四个字符串表合计 790 条，`InfoPlist.strings` 另有 9 条。本分支的中文工作量以“来自本分支”一列为准，
+四个字符串表合计 788 条，`InfoPlist.strings` 另有 9 条。本分支的中文工作量以“来自本分支”一列为准，
 不应把上游已提供的中文计入。
 
 ### 3. 修复与加固
@@ -79,7 +79,8 @@
    文件：`browser/Reynard/Client/Interface/Addons/AddonPackageSafety.swift`；提交：`0fca4e07`、`633c0cf8`；测试：`Tests/AddonPackageSafetyTests.swift`。
 5. 外部链接与 `reynard://` 包装链接只允许最终目标为 HTTP/HTTPS。
    文件：`browser/Reynard/Client/Shared/IncomingBrowserURL.swift`；提交：`0fca4e07`；测试：`Tests/IncomingBrowserURLTests.swift`。
-6. 上下文菜单图片在内容进程内限制为 20 MiB，避免超大图片耗尽内存。
+6. 上下文菜单图片限制为 20 MiB，避免超大图片耗尽内存。上游 `b63b736a` 改由 `GeckoWebExecutor` 获取后，上限在读取响应体时生效，私密标签页使用私密网络上下文。
+   文件：`ImagePreviewLoader.swift`、`InputStream+Data.swift`。
    文件：`patches/mobile/shared/actors/GeckoViewContentChild.sys.mjs.patch`；提交：`5a8156b8`。
 
 **隐私与稳定性**
@@ -116,6 +117,10 @@
     启动时删除旧版写入的 `AppData/TabSessions` 导航历史；内存中的前进/后退缩略图在标签关闭或数据清除后不会被迟到的编码写回，调整一个窗口只清除该窗口的预览；
     清除已打开的标签页只移除这些标签的最近关闭记录。
     文件：`TabManagementStore.swift`、`NavigationHistoryStore.swift`、`BrowserWindowManager.swift`、`TabManager.swift`、`SessionManager.swift`；提交：`2ad1aac8`（合并时）、`6d764316`。
+17. 下载改为流式传输（上游 `ad74d8f4`）：移植第 3 条的文件名清理与目录限制，下载清单逐条校验路径并保留备份，Documents 不可用时拒绝下载而不崩溃；
+    “清除下载”只删除本应用记录的文件，不再清空整个 Downloads 目录；工具栏进度改用防溢出的汇总；扩展下载完成时不移动或删除未登记的路径；
+    重试使用新的唯一文件名，暂停作废正在读取的一轮，私密下载记录只在内存中；确认框保留来源、大小与类型；附加组件安装（仅 HTTPS 的 addons.mozilla.org）先确认，读取上限 128 MiB 并做 ZIP 预检；私密标签页保存 PDF 使用私密网络上下文。
+    文件：`DownloadStore.swift`、`DownloadManager.swift`、`DownloadsCoordinator.swift`、`AddonCoordinator.swift`、`ContentDelegate.swift`；提交：`ae9a4f5b`（合并时）、`5c1c079a`。
 
 所有上述约束由 `tools/tests/validate-project-safety.js` 做静态断言，PR 与 `main` 推送时运行。
 
@@ -177,11 +182,11 @@ The current baseline is recorded in [`.github/upstream-sync.json`](../.github/up
 | Field | Value |
 | --- | --- |
 | Upstream repository | `https://github.com/minh-ton/reynard-browser` |
-| Upstream commit merged up to | `337bc70141cbe52f2a6d57ff50f051f12041a53e` (Reynard 0.23.3) |
-| Previous baseline | `bade4045b23905e2b378f34abcd6ef2bf8fc4be0` |
-| Gecko | `FIREFOX_161_0_RELEASE`, pinned commit `9c70d5d48c866afc2e581d6b7ff6de98a1371d99` |
-| Integration date | 2026-12-01 (sync branch `sync/upstream-0.23.3`) |
-| Method | `git format-patch` + `git am -3` in ten ranges: `6114ed61..25aa6da1`, `25aa6da1..55919a66`, `55919a66..860bb6f4`, `860bb6f4..6e84bfca`, `6e84bfca..e5276402`, `e5276402..072dc3a5`, `072dc3a5..8ded3486`, `8ded3486..bade4045`, `bade4045..fde6cbfe`, `fde6cbfe..337bc701` |
+| Upstream commit merged up to | `a48d085e755c8df21f799e6d94f87dd05d69639a` (Reynard 0.23.3, 2026-12-05 commits) |
+| Previous baseline | `337bc70141cbe52f2a6d57ff50f051f12041a53e` |
+| Gecko | `FIREFOX_161_0_1_RELEASE`, pinned commit `33d569888c777e03a147c8318550602589eca55d` |
+| Integration date | 2026-12-05 (sync branch `sync/upstream-161.0.1`) |
+| Method | `git format-patch` + `git am -3` in eleven ranges: `6114ed61..25aa6da1`, `25aa6da1..55919a66`, `55919a66..860bb6f4`, `860bb6f4..6e84bfca`, `6e84bfca..e5276402`, `e5276402..072dc3a5`, `072dc3a5..8ded3486`, `8ded3486..bade4045`, `bade4045..fde6cbfe`, `fde6cbfe..337bc701`, `337bc701..a48d085e` |
 
 What each sync brought in is listed in [`CHANGELOG.md`](../CHANGELOG.md) (in Chinese).
 
@@ -189,18 +194,18 @@ What each sync brought in is listed in [`CHANGELOG.md`](../CHANGELOG.md) (in Chi
 
 The app switches to Simplified Chinese when it is the preferred iOS language; English resources are kept. The numbers
 come from `node tools/tests/validate-localizations.js` and from a key-by-key comparison with the same string tables at the
-upstream baseline (`337bc701`), counted on this repository's sync branch `sync/upstream-0.23.3` (an empty upstream `zh-Hans` value counts as missing). The script checks that every key has a
+upstream baseline (`a48d085e`), counted on this repository's sync branch `sync/upstream-161.0.1` (an empty upstream `zh-Hans` value counts as missing). The script checks that every key has a
 `zh-Hans` value with matching placeholders and that every `NSLocalizedString` key used in the source is in a table.
 
 | Scope | File | Entries | Contributed by this fork |
 | --- | --- | --- | --- |
-| App UI | `browser/Reynard/Resources/Localizable.xcstrings` | 599 (all translated) | 171 new Chinese entries (57 keys not in the upstream table, 114 upstream keys without Chinese, 6 of them this sync's toolbar customization strings) and 15 revised upstream translations; the other 413 use upstream's Chinese |
+| App UI | `browser/Reynard/Resources/Localizable.xcstrings` | 597 (all translated) | 169 new Chinese entries (48 keys not in the upstream table, 121 upstream keys without Chinese, 7 of them this sync's download prompts) and 15 revised upstream translations; the other 413 use upstream's Chinese |
 | Add-ons | `browser/Reynard/Client/Interface/Addons/AddonLocalizable.xcstrings` | 72 | 0 (upstream ships Chinese; the fork only validates it) |
 | Settings | `browser/Reynard/Client/Interface/Library/Settings/SettingsLocalizable.xcstrings` | 50 | 9 (all keys not in the upstream table) |
 | Web error pages | `browser/Reynard/Client/Interface/ContentView/WebContentErrorLocalizable.xcstrings` | 69 | 0 (upstream `6c8ca44d`, `de6f0ef1` in this repository, brought Firefox's Chinese with the error pages; the fork added the table to validation in `e769b573`) |
 | Permission prompts and display names | three `zh-Hans.lproj/InfoPlist.strings` (app 7, OpenIn extension 1, Helper extension 1) | 9 | 9 (upstream has no such files) |
 
-The four string tables hold 784 entries, plus 9 in `InfoPlist.strings`. The fork's own translation work is the
+The four string tables hold 788 entries, plus 9 in `InfoPlist.strings`. The fork's own translation work is the
 "Contributed by this fork" column; Chinese already provided upstream should not be counted as the fork's.
 
 ### 3. Fixes and hardening
@@ -227,7 +232,9 @@ Changes this fork adds on top of upstream (paths are relative to the repository 
    File: `browser/Reynard/Client/Interface/Addons/AddonPackageSafety.swift`; commits `0fca4e07`, `633c0cf8`; tests: `Tests/AddonPackageSafetyTests.swift`.
 5. External links and `reynard://` wrapper links must resolve to HTTP/HTTPS.
    File: `browser/Reynard/Client/Shared/IncomingBrowserURL.swift`; commit `0fca4e07`; tests: `Tests/IncomingBrowserURLTests.swift`.
-6. Context-menu image fetches are capped at 20 MiB in the content process so a huge image cannot exhaust memory.
+6. Context-menu image fetches are capped at 20 MiB so a huge image cannot exhaust memory. Since upstream `b63b736a` moved them to
+   `GeckoWebExecutor`, the cap applies while reading the response body, and private tabs use the private network context.
+   Files: `ImagePreviewLoader.swift`, `InputStream+Data.swift`.
    File: `patches/mobile/shared/actors/GeckoViewContentChild.sys.mjs.patch`; commit `5a8156b8`.
 
 **Privacy and stability**
@@ -276,6 +283,15 @@ Changes this fork adds on top of upstream (paths are relative to the repository 
     removes only those tabs' Recently Closed records.
     Files: `TabManagementStore.swift`, `NavigationHistoryStore.swift`, `BrowserWindowManager.swift`, `TabManager.swift`,
     `SessionManager.swift`; commits `2ad1aac8` (during the merge), `6d764316`.
+17. Streamed downloads (upstream `ad74d8f4`): the file-name sanitizing and directory containment of item 3 are carried over,
+    each download manifest entry is path-checked and a backup is kept, and downloads are refused instead of crashing when
+    Documents is unavailable. Clearing downloads removes only files the app recorded rather than the whole Downloads folder;
+    toolbar progress uses the overflow-safe sum; finishing an extension download never moves or deletes an unregistered path.
+    Retry uses a fresh unique name, pausing invalidates the transfer in flight, and private download records stay in memory.
+    The confirmation keeps source, size and type; add-on installs (HTTPS addons.mozilla.org only) are confirmed first, read
+    with a 128 MiB cap and ZIP-preflighted; saving a PDF from a private tab uses the private network context.
+    Files: `DownloadStore.swift`, `DownloadManager.swift`, `DownloadsCoordinator.swift`, `AddonCoordinator.swift`,
+    `ContentDelegate.swift`; commits `ae9a4f5b` (during the merge), `5c1c079a`.
 
 These constraints are asserted statically by `tools/tests/validate-project-safety.js`, which runs on pull requests and
 pushes to `main`.

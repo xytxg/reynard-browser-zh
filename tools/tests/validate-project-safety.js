@@ -328,23 +328,39 @@ const downloadStore = read("browser/Reynard/Client/Stores/DownloadStore.swift");
 requireText(downloadStore, "DownloadCleanupPolicy.partition", "date-based download cleanup does not use the tested policy");
 rejectText(downloadStore, "self.persistedDownloads.removeAll()", "download cleanup still contains the original unconditional clear");
 
+rejectText(downloadStore, 'fatalError("Documents directory is unavailable")', "download store still traps without Documents");
+requireText(downloadStore, "decodedAndValidatedEntries(from:)", "download manifest entries are not path-validated");
+requireText(downloadStore, "DownloadFileSafety.uniqueDestinationURL(", "download destinations bypass the tested name policy");
+requireText(downloadStore, "DownloadFileSafety.sanitizedFileName(", "download names bypass the tested sanitizer");
+
+const downloadManager = read("browser/Reynard/Client/SessionManagement/Downloads/DownloadManager.swift");
+requireText(downloadManager, "DownloadProgressSafety.aggregateProgress(", "download progress sums untrusted Content-Length as Int64");
+rejectText(
+  downloadManager,
+  "try? FileManager.default.removeItem(at: URL(fileURLWithPath: localFilePath))",
+  "unknown extension download paths are deleted"
+);
+
+requireText(downloadManager, "DownloadStore.shared.makeUniqueDestinationURL(for: entry.fileName)", "download retries reuse a file name they no longer own");
+requireText(downloadStore, ".filter { $0.isPrivate != true }", "private download records are written to the manifest");
+requireText(
+  read("patches/ipc/glue/NSExtensionUtils.mm.patch"),
+  "respondsToSelector:@selector(_dropAssertion)",
+  "the extension assertion is dropped without checking our own assertion or the selector"
+);
+
 const addonCoordinator = read("browser/Reynard/Client/Interface/Addons/AddonCoordinator.swift");
-const browserTabManager = read("browser/Reynard/Client/Interface/BrowserViewController+TabManager.swift");
 requireText(
   addonCoordinator,
-  "func confirmExternalResponse(_ response: ExternalResponseInfo) async -> Bool",
+  "await self.confirmAddonInstall(from: response)",
   "add-on package downloads are not confirmed before installation"
 );
-requireText(
-  browserTabManager,
-  "return await addonCoordinator.confirmExternalResponse(response)",
-  "the external-response delegate does not call the add-on confirmation API"
-);
-rejectText(
-  browserTabManager,
-  "addonCoordinator.handleExternalResponse(response)",
-  "the external-response delegate calls the removed add-on coordinator API"
-);
+requireText(addonCoordinator, 'url.scheme?.lowercased() == "https"', "add-on installs are intercepted over plain HTTP");
+requireText(addonCoordinator, "readData(maximumLength: maximumLength)", "add-on package bodies are read without a size limit");
+requireText(addonCoordinator, "AddonPackageSafety.validate(fileURL: packageFileURL)", "add-on packages skip the ZIP preflight");
+
+const contentDelegate = read("browser/GeckoView/Delegates/ContentDelegate.swift");
+requireText(contentDelegate, "flags: session.isPrivateMode ? .private : []", "PDF saves from private tabs use the normal network context");
 
 const geckoSession = read("browser/GeckoView/Session/GeckoSession.swift");
 rejectText(
@@ -435,16 +451,15 @@ requireText(mediaSession, "artworkRequestID", "stale media artwork requests can 
 const imagePreviewLoader = read(
   "browser/Reynard/Client/Interface/ContextMenu/ImagePreview/ImagePreviewLoader.swift"
 );
-requireText(imagePreviewLoader, "fetchImageData", "image previews no longer use Gecko networking");
+// Upstream b63b736a moved image previews from the content-process FetchImage
+// actor to GeckoWebExecutor, so the cap now applies while reading the body.
+requireText(imagePreviewLoader, "GeckoWebExecutor.fetch(", "image previews no longer use Gecko networking");
+requireText(imagePreviewLoader, "readData(maximumLength: limit)", "image previews read remote bodies without a size limit");
+requireText(imagePreviewLoader, "tab.isPrivate ? .private : []", "image previews from private tabs use the normal network context");
 requireText(
   imagePreviewLoader,
   "data.count <= maximumSourceDataSize",
-  "image previews fetched through Gecko are not size capped"
-);
-requireText(
-  read("patches/mobile/shared/actors/GeckoViewContentChild.sys.mjs.patch"),
-  "MAX_FETCH_IMAGE_BYTES",
-  "the content process does not cap context menu image fetches before base64 encoding"
+  "data: image previews are not size capped"
 );
 requireText(imagePreviewLoader, "maximumPreviewPixelSize", "image previews are not downsampled");
 
