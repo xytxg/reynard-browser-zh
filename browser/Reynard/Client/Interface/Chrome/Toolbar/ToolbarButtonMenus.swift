@@ -65,7 +65,7 @@ final class ToolbarButtonMenus {
             let title = item.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let hasTitle = !title.isEmpty && title != item.url
             let actionTitle: String
-            if #available(iOS 15.0, *) {
+            if #available(iOS 16.0, *) {
                 actionTitle = hasTitle ? title : url
             } else {
                 actionTitle = url
