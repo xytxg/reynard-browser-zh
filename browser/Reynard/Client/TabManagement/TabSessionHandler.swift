@@ -256,6 +256,7 @@ extension TabSessionHandler: ContentDelegate {
             return
         }
         
+        tabManager.clearRestorationThumbnail(of: tab)
         tabManager.notifyUpdate(for: tab, reason: .firstContentfulPaint)
     }
     
