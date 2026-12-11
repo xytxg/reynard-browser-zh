@@ -3,7 +3,7 @@ new file mode 100644
 index 000000000000..6fc034dd607f
 --- /dev/null
 +++ b/widget/uikit/GeckoDragDropSupport.mm
-@@ -0,0 +1,682 @@
+@@ -0,0 +1,723 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -150,17 +150,47 @@ index 000000000000..6fc034dd607f
 +  return NO;
 +}
 +
++// reynard-browser-zh: dropped items come from another app and are treated as
++// untrusted input. The Reynard app removes GeckoDroppedFiles at launch.
++static const unsigned long long kMaxDroppedFileBytes = 2ull * 1024 * 1024 * 1024;
++static const NSUInteger kMaxDroppedItems = 32;
++static const NSUInteger kMaxDroppedHTMLBytes = 16 * 1024 * 1024;
++
++// Same rules as FilePickerStaging.sanitizeFileName in the app: no directory
++// parts, separators or control characters, and at most 180 characters.
++static NSString* SanitizedDroppedFileName(NSString* aName) {
++  NSString* name = aName.lastPathComponent ?: @"";
++  NSMutableCharacterSet* invalid =
++      [NSMutableCharacterSet characterSetWithCharactersInString:@"/:\\\n\r"];
++  [invalid formUnionWithCharacterSet:NSCharacterSet.controlCharacterSet];
++  name = [[name componentsSeparatedByCharactersInSet:invalid]
++      componentsJoinedByString:@"-"];
++  name = [name stringByTrimmingCharactersInSet:
++                   NSCharacterSet.whitespaceAndNewlineCharacterSet];
++  if (!name.length || [name isEqualToString:@"."] ||
++      [name isEqualToString:@".."]) {
++    return @"file";
++  }
++  return name.length > 180 ? [name substringToIndex:180] : name;
++}
++
 +static NSURL* StageDroppedFile(NSURL* aURL, NSString* aSuggestedName,
 +                               NSString* aType) {
 +  if (!aURL) {
 +    return nil;
 +  }
 +
-+  NSString* name =
-+      aSuggestedName.length ? aSuggestedName : aURL.lastPathComponent;
-+  if (!name.length) {
-+    name = @"file";
++  NSNumber* isRegularFile = nil;
++  NSNumber* fileSize = nil;
++  [aURL getResourceValue:&isRegularFile forKey:NSURLIsRegularFileKey error:nil];
++  [aURL getResourceValue:&fileSize forKey:NSURLFileSizeKey error:nil];
++  if (!isRegularFile.boolValue ||
++      fileSize.unsignedLongLongValue > kMaxDroppedFileBytes) {
++    return nil;
 +  }
++
++  NSString* name = SanitizedDroppedFileName(
++      aSuggestedName.length ? aSuggestedName : aURL.lastPathComponent);
 +
 +  NSString* extension = aURL.pathExtension;
 +  if (!extension.length) {
@@ -172,13 +202,20 @@ index 000000000000..6fc034dd607f
 +      extension.length &&
 +      [name.pathExtension caseInsensitiveCompare:extension] != NSOrderedSame;
 +  if (needsExtension) {
-+    name = [name stringByAppendingPathExtension:extension] ?: @"file";
++    name = SanitizedDroppedFileName(
++        [name stringByAppendingPathExtension:extension] ?: @"file");
 +  }
 +
 +  NSURL* directory = [[[NSURL fileURLWithPath:NSTemporaryDirectory()]
 +      URLByAppendingPathComponent:@"GeckoDroppedFiles"]
 +      URLByAppendingPathComponent:NSUUID.UUID.UUIDString];
-+  NSURL* destination = [directory URLByAppendingPathComponent:name];
++  NSURL* destination = [directory URLByAppendingPathComponent:name
++                                                  isDirectory:NO];
++  NSString* directoryPath =
++      [directory.URLByStandardizingPath.path stringByAppendingString:@"/"];
++  if (![destination.URLByStandardizingPath.path hasPrefix:directoryPath]) {
++    return nil;
++  }
 +
 +  NSFileManager* fileManager = NSFileManager.defaultManager;
 +  const bool created = [fileManager createDirectoryAtURL:directory
@@ -587,11 +624,15 @@ index 000000000000..6fc034dd607f
 +  nsCOMPtr<nsIMutableArray> transferables =
 +      do_CreateInstance(NS_ARRAY_CONTRACTID);
 +  dispatch_group_t group = dispatch_group_create();
++  NSUInteger acceptedItems = 0;
 +  for (UIDragItem* item in aSession.items) {
 +    NSItemProvider* provider = item.itemProvider;
 +    NSString* fileType = FileDragType(provider);
 +    if (!fileType && ![provider canLoadObjectOfClass:NSString.class]) {
 +      continue;
++    }
++    if (++acceptedItems > kMaxDroppedItems) {
++      break;
 +    }
 +
 +    nsCOMPtr<nsITransferable> transferable =
@@ -631,7 +672,7 @@ index 000000000000..6fc034dd607f
 +      dispatch_group_enter(group);
 +      auto loadHTML = ^(NSData* aData, NSError* aError) {
 +        dispatch_async(dispatch_get_main_queue(), ^{
-+          if (aData) {
++          if (aData && aData.length <= kMaxDroppedHTMLBytes) {
 +            NSString* html = [[[NSString alloc]
 +                initWithData:aData
 +                    encoding:NSUTF8StringEncoding] autorelease];

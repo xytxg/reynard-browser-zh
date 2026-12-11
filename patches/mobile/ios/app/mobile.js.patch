@@ -2,7 +2,7 @@ diff --git a/mobile/ios/app/mobile.js b/mobile/ios/app/mobile.js
 index e835b1c33d86..df2ef4438bee 100644
 --- a/mobile/ios/app/mobile.js
 +++ b/mobile/ios/app/mobile.js
-@@ -3,19 +3,120 @@
+@@ -3,19 +3,124 @@
  // License, v. 2.0. If a copy of the MPL was not distributed with this
  // file, You can obtain one at http://mozilla.org/MPL/2.0/.
  
@@ -24,6 +24,10 @@ index e835b1c33d86..df2ef4438bee 100644
 +
 +// Enable Web MIDI support.
 +pref("dom.webmidi.enabled", true);
++
++// reynard-browser-zh: iOS keeps delivered notifications in Notification Center,
++// so private tabs cannot post web notifications.
++pref("dom.webnotifications.privateBrowsing.enabled", false);
 +
 +pref("extensions.isembedded", true);
 +

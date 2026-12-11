@@ -3,7 +3,7 @@ new file mode 100644
 index 000000000000..6c69f91bf227
 --- /dev/null
 +++ b/widget/uikit/UIKitAlerts.mm
-@@ -0,0 +1,145 @@
+@@ -0,0 +1,155 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -48,6 +48,15 @@ index 000000000000..6c69f91bf227
 +
 +  bool silent;
 +  MOZ_TRY(aAlert->GetSilent(&silent));
++
++  // reynard-browser-zh: Notification Center stores what it shows, so private
++  // browsing never hands a notification to the system (the pref also blocks
++  // the permission; this covers any other caller).
++  bool inPrivateBrowsing = false;
++  MOZ_TRY(aAlert->GetInPrivateBrowsing(&inPrivateBrowsing));
++  if (inPrivateBrowsing) {
++    return NS_ERROR_NOT_AVAILABLE;
++  }
 +
 +  if (!sNotificationMap) {
 +    sNotificationMap = new NotificationMap();
@@ -103,7 +112,8 @@ index 000000000000..6c69f91bf227
 +  return NS_OK;
 +}
 +
-+NS_IMETHODIMP UIKitAlerts::PbmTeardown() { return NS_ERROR_NOT_IMPLEMENTED; }
++// Private notifications are never shown, so there is nothing to withdraw.
++NS_IMETHODIMP UIKitAlerts::PbmTeardown() { return NS_OK; }
 +
 +NS_IMETHODIMP UIKitAlerts::IsFullscreen(bool* aRetVal) {
 +  *aRetVal = false;

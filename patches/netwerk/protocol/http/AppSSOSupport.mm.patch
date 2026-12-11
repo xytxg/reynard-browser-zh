@@ -3,7 +3,7 @@ new file mode 100644
 index 000000000000..38ae5d1b7c40
 --- /dev/null
 +++ b/netwerk/protocol/http/AppSSOSupport.mm
-@@ -0,0 +1,557 @@
+@@ -0,0 +1,619 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -16,7 +16,9 @@ index 000000000000..38ae5d1b7c40
 +
 +#include "AppSSOSupport.h"
 +
++#include "mozilla/BasePrincipal.h"
 +#include "mozilla/MacStringHelpers.h"
++#include "mozilla/TextUtils.h"
 +#include "mozilla/dom/CanonicalBrowsingContext.h"
 +#include "mozilla/dom/LoadURIOptionsBinding.h"
 +#include "nsContentUtils.h"
@@ -63,9 +65,16 @@ index 000000000000..38ae5d1b7c40
 +  return sClass;
 +}
 +
++// reynard-browser-zh: AppSSO is private; a missing symbol returns nil
++// instead of dereferencing NULL.
 +static NSString* AppSSOConstant(const char* aName) {
-+  return *static_cast<NSString**>(dlsym(RTLD_DEFAULT, aName));
++  void* symbol = dlsym(RTLD_DEFAULT, aName);
++  return symbol ? *static_cast<NSString**>(symbol) : nil;
 +}
++
++// Bodies larger than this go through the normal web path instead of being
++// read on the main thread for the SSO extension.
++static const int64_t kMaxAppSSOBodyBytes = 1024 * 1024;
 +
 +static NSURL* URLFromURI(nsIURI* aURI) {
 +  nsAutoCString spec;
@@ -279,6 +288,10 @@ index 000000000000..38ae5d1b7c40
 +  nsresult rv = uploadChannel->CloneUploadStream(&uploadLength,
 +                                                 getter_AddRefs(uploadStream));
 +  if (NS_SUCCEEDED(rv) && uploadStream) {
++    if (uploadLength < 0 || uploadLength > kMaxAppSSOBodyBytes) {
++      [self fallBackToWebPath];
++      return;
++    }
 +    rv = NS_ReadInputStreamToString(uploadStream, body, uploadLength);
 +  }
 +  if (NS_FAILED(rv) || uploadLength < 0) {
@@ -289,17 +302,26 @@ index 000000000000..38ae5d1b7c40
 +  nsCOMPtr<nsIURI> uri;
 +  channel->GetURI(getter_AddRefs(uri));
 +
++  NSString* userActionKey =
++      AppSSOConstant("SOAuthorizationOptionUserActionInitiated");
++  NSString* initiatorOriginKey =
++      AppSSOConstant("SOAuthorizationOptionInitiatorOrigin");
++  NSString* initiatingActionKey =
++      AppSSOConstant("SOAuthorizationOptionInitiatingAction");
++  NSURL* url = uri ? URLFromURI(uri) : nil;
++  if (!userActionKey || !initiatorOriginKey || !initiatingActionKey || !url) {
++    [self fallBackToWebPath];
++    return;
++  }
++
 +  mAuthorization.authorizationOptions = @{
-+    AppSSOConstant("SOAuthorizationOptionUserActionInitiated") :
-+        @(mHasUserGesture),
-+    AppSSOConstant("SOAuthorizationOptionInitiatorOrigin") :
-+        XPCOMStringToNSString(initiatorOrigin),
-+    AppSSOConstant("SOAuthorizationOptionInitiatingAction") :
-+        @(static_cast<NSInteger>(mIsPopUp)),
++    userActionKey : @(mHasUserGesture),
++    initiatorOriginKey : XPCOMStringToNSString(initiatorOrigin),
++    initiatingActionKey : @(static_cast<NSInteger>(mIsPopUp)),
 +    @"path" : XPCOMStringToNSString(initiatingPath),
 +  };
 +  [mAuthorization
-+      beginAuthorizationWithURL:URLFromURI(uri)
++      beginAuthorizationWithURL:url
 +                    httpHeaders:headers->mHeaders
 +                       httpBody:[NSData dataWithBytes:body.BeginReading()
 +                                               length:body.Length()]];
@@ -378,7 +400,12 @@ index 000000000000..38ae5d1b7c40
 +  nsCOMPtr<nsIURI> requestURI;
 +  channel->GetURI(getter_AddRefs(requestURI));
 +
-+  nsDependentCString responseSpec(aResponse.URL.absoluteString.UTF8String);
++  NSString* responseString = aResponse.URL.absoluteString;
++  if (!responseString.length) {
++    [self fallBackToWebPath];
++    return;
++  }
++  nsDependentCString responseSpec(responseString.UTF8String);
 +  nsCOMPtr<nsIURI> responseURI;
 +  NS_NewURI(getter_AddRefs(responseURI), responseSpec);
 +  if (!responseURI || !NS_SecurityCompareURIs(requestURI, responseURI, false)) {
@@ -428,26 +455,40 @@ index 000000000000..38ae5d1b7c40
 +    return;
 +  }
 +
++  // reynard-browser-zh: a redirect target comes from the SSO extension or the
++  // identity provider. Resolve it against the response and accept only
++  // http(s), so it cannot run script or open privileged pages.
++  nsCOMPtr<nsIURI> locationURI;
++  nsAutoCString locationSpec;
++  if (isFound || isPostRedirect) {
++    if (NS_FAILED(NS_NewURI(getter_AddRefs(locationURI),
++                            nsDependentCString(location.UTF8String), nullptr,
++                            responseURI)) ||
++        !(locationURI->SchemeIs("https") || locationURI->SchemeIs("http")) ||
++        NS_FAILED(locationURI->GetAsciiSpec(locationSpec))) {
++      [self fallBackToWebPath];
++      return;
++    }
++  }
++
 +  nsCOMPtr<nsIInterceptedChannel> interceptedChannel = [self finish];
 +
 +  if (isFound && mHasUserGesture) {
 +    interceptedChannel->CancelInterception(NS_BINDING_ABORTED);
 +
-+    nsCOMPtr<nsIURI> locationURI;
-+    if (NS_SUCCEEDED(NS_NewURI(getter_AddRefs(locationURI),
-+                               nsDependentCString(location.UTF8String)))) {
-+      mozilla::dom::LoadURIOptions options;
-+      options.mTriggeringPrincipal = nsContentUtils::GetSystemPrincipal();
-+      RefPtr<CanonicalBrowsingContext> page = mBrowsingContext;
-+      page->LoadURI(locationURI, options, mozilla::IgnoreErrors());
-+    }
++    mozilla::dom::LoadURIOptions options;
++    // The page that answered, not the system, triggers the redirect.
++    options.mTriggeringPrincipal =
++        mozilla::BasePrincipal::CreateContentPrincipal(
++            responseURI, channel->LoadInfo()->GetOriginAttributes());
++    RefPtr<CanonicalBrowsingContext> page = mBrowsingContext;
++    page->LoadURI(locationURI, options, mozilla::IgnoreErrors());
 +    return;
 +  }
 +
 +  if (isPostRedirect) {
 +    interceptedChannel->SynthesizeStatus(status, ""_ns);
-+    interceptedChannel->SynthesizeHeader(
-+        "Location"_ns, nsDependentCString(location.UTF8String));
++    interceptedChannel->SynthesizeHeader("Location"_ns, locationSpec);
 +    interceptedChannel->StartSynthesizedResponse(nullptr, nullptr, nullptr,
 +                                                 ""_ns, false);
 +    interceptedChannel->FinishSynthesizedResponse();
@@ -457,9 +498,17 @@ index 000000000000..38ae5d1b7c40
 +  nsAutoCString html;
 +  nsAutoCString finalURLSpec;
 +  if (isFound) {
-+    html.AppendLiteral("<script>location = '");
-+    html.Append(location.UTF8String);
-+    html.AppendLiteral("'</script>");
++    // locationSpec is ASCII; anything outside a small safe set is written as
++    // a \u escape so it cannot end the string or the script element.
++    html.AppendLiteral("<script>location = \"");
++    for (char c : locationSpec) {
++      if (mozilla::IsAsciiAlphanumeric(c) || strchr("/:.-_?=&%~+#,;@!*()$[]", c)) {
++        html.Append(c);
++      } else {
++        html.AppendPrintf("\\u%04X", static_cast<unsigned char>(c));
++      }
++    }
++    html.AppendLiteral("\"</script>");
 +  } else {
 +    html.Assign(static_cast<const char*>(aBody.bytes), aBody.length);
 +    finalURLSpec = responseSpec;
@@ -492,7 +541,9 @@ index 000000000000..38ae5d1b7c40
 +  }
 +
 +  if (mPage->IsDiscarded() || mViewController || !presenter) {
-+    completion(NO, [NSError errorWithDomain:AppSSOConstant("SOErrorDomain")
++    NSString* errorDomain = AppSSOConstant("SOErrorDomain")
++                                ?: @"com.apple.AppSSO.AuthorizationError";
++    completion(NO, [NSError errorWithDomain:errorDomain
 +                                       code:-7
 +                                   userInfo:nil]);
 +    return;
@@ -540,13 +591,24 @@ index 000000000000..38ae5d1b7c40
 +
 +bool ShouldInterceptForAppSSO(nsIChannel* aChannel,
 +                              dom::CanonicalBrowsingContext* aBrowsingContext) {
-+  if (!aBrowsingContext || !aBrowsingContext->IsTopContent()) {
++  // reynard-browser-zh: private browsing never reaches the system SSO daemon
++  // or an SSO extension (they would see its URLs, cookies and request
++  // bodies), and only https documents are offered to SSO.
++  if (!aBrowsingContext || !aBrowsingContext->IsTopContent() ||
++      aBrowsingContext->UsePrivateBrowsing() ||
++      NS_UsePrivateBrowsing(aChannel)) {
 +    return false;
 +  }
 +
 +  nsCOMPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
-+  return loadInfo->GetExternalContentPolicyType() ==
-+         ExtContentPolicy::TYPE_DOCUMENT;
++  if (loadInfo->GetExternalContentPolicyType() !=
++      ExtContentPolicy::TYPE_DOCUMENT) {
++    return false;
++  }
++
++  nsCOMPtr<nsIURI> uri;
++  aChannel->GetURI(getter_AddRefs(uri));
++  return uri && uri->SchemeIs("https");
 +}
 +
 +void InterceptForAppSSO(

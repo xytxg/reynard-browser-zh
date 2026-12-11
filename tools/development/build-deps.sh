@@ -84,6 +84,7 @@ build_zipfoundation() {
     -target "arm64-apple-ios${REYNARD_DEPLOYMENT_TARGET_OVERRIDE:-$IOS_DEPLOYMENT_TARGET}" \
     -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" \
     -swift-version 5 -module-name ZIPFoundation \
+    -O -whole-module-optimization \
     -emit-library -static -emit-module \
     -emit-module-path "$ZIPFOUNDATION_BUILD_DIR/ZIPFoundation.swiftmodule" \
     -o "$ZIPFOUNDATION_BUILD_DIR/libZIPFoundation.a" \

@@ -121,6 +121,10 @@
     “清除下载”只删除本应用记录的文件，不再清空整个 Downloads 目录；工具栏进度改用防溢出的汇总；扩展下载完成时不移动或删除未登记的路径；
     重试使用新的唯一文件名，暂停作废正在读取的一轮，私密下载记录只在内存中；确认框保留来源、大小与类型；附加组件安装（仅 HTTPS 的 addons.mozilla.org）先确认，读取上限 128 MiB 并做 ZIP 预检；私密标签页保存 PDF 使用私密网络上下文。
     文件：`DownloadStore.swift`、`DownloadManager.swift`、`DownloadsCoordinator.swift`、`AddonCoordinator.swift`、`ContentDelegate.swift`；提交：`ae9a4f5b`（合并时）、`5c1c079a`。
+18. 网页通知、Apple 单点登录与拖放（上游 0.24.x）：私密标签页不能发送网页通知（系统通知中心会保存内容），关闭的通知同时撤回待投递项；
+    私密标签页与非 HTTPS 页面不交给系统 SSO，回跳地址只接受 http(s)、以响应页面身份加载并转义，私有符号缺失时回退；
+    拖入文件清理文件名并限制在暂存目录，单个 2 GiB、每次 32 项，启动时删除暂存；普通模式不列出播放中的私密标签页。
+    文件：`mobile.js.patch`、`UIKitAlerts.mm.patch`、`AppSSOSupport.mm.patch`、`GeckoDragDropSupport.mm.patch`、`WebNotificationController.swift`、`AppDelegate.swift`、`TabManager.swift`。
 
 所有上述约束由 `tools/tests/validate-project-safety.js` 做静态断言，PR 与 `main` 推送时运行。
 
@@ -292,6 +296,13 @@ Changes this fork adds on top of upstream (paths are relative to the repository 
     with a 128 MiB cap and ZIP-preflighted; saving a PDF from a private tab uses the private network context.
     Files: `DownloadStore.swift`, `DownloadManager.swift`, `DownloadsCoordinator.swift`, `AddonCoordinator.swift`,
     `ContentDelegate.swift`; commits `ae9a4f5b` (during the merge), `5c1c079a`.
+18. Web notifications, Apple SSO and drops (upstream 0.24.x): private tabs cannot post web notifications (Notification Center
+    stores their content), and closing a notification also withdraws a pending request. Private tabs and non-https pages are
+    not offered to system SSO; redirect targets must be http(s), load with the responding page's principal and are escaped,
+    and missing private symbols fall back to the web path. Dropped file names are sanitized and kept inside the staging
+    directory, with 2 GiB per file and 32 items per drop, and staged files are removed at launch. Regular mode does not list
+    private tabs that play audio. Files: `mobile.js.patch`, `UIKitAlerts.mm.patch`, `AppSSOSupport.mm.patch`,
+    `GeckoDragDropSupport.mm.patch`, `WebNotificationController.swift`, `AppDelegate.swift`, `TabManager.swift`.
 
 These constraints are asserted statically by `tools/tests/validate-project-safety.js`, which runs on pull requests and
 pushes to `main`.

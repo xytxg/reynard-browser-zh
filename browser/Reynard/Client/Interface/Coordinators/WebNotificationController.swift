@@ -13,6 +13,9 @@ final class WebNotificationController: NSObject, GeckoWebNotificationDelegate, U
     
     private let notificationCenter = UNUserNotificationCenter.current()
     private var notifications: [String: WebNotification] = [:]
+    // reynard-browser-zh: tags the page closed while system authorization was
+    // still pending, so the notification is withdrawn as soon as it is added.
+    private var closedTags = Set<String>()
     private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
     
     // MARK: - Lifecycle
@@ -34,6 +37,7 @@ final class WebNotificationController: NSObject, GeckoWebNotificationDelegate, U
     // MARK: - GeckoWebNotificationDelegate
     
     func showNotification(_ notification: WebNotification) {
+        closedTags.remove(notification.tag)
         let content = UNMutableNotificationContent()
         content.title = notification.title
         content.subtitle = notification.source
@@ -53,6 +57,11 @@ final class WebNotificationController: NSObject, GeckoWebNotificationDelegate, U
             
             self.notificationCenter.add(request) { error in
                 DispatchQueue.main.async {
+                    if self.closedTags.remove(notification.tag) != nil {
+                        self.notificationCenter.removeDeliveredNotifications(withIdentifiers: [notification.tag])
+                        notification.dismiss()
+                        return
+                    }
                     guard error == nil else {
                         notification.dismiss()
                         return
@@ -66,7 +75,10 @@ final class WebNotificationController: NSObject, GeckoWebNotificationDelegate, U
     }
     
     func closeNotification(withTag tag: String) {
-        notifications.removeValue(forKey: tag)
+        if notifications.removeValue(forKey: tag) == nil {
+            closedTags.insert(tag)
+        }
+        notificationCenter.removePendingNotificationRequests(withIdentifiers: [tag])
         notificationCenter.removeDeliveredNotifications(withIdentifiers: [tag])
     }
     

@@ -874,4 +874,45 @@ requireText(
   "clearing opened tabs leaves restorable recently closed tabs and tab sessions"
 );
 
+// reynard-browser-zh 0.24.3 review: web notifications, Apple SSO and drops.
+requireText(
+  read("patches/mobile/ios/app/mobile.js.patch"),
+  '+pref("dom.webnotifications.privateBrowsing.enabled", false);',
+  "private tabs can post web notifications into Notification Center"
+);
+requireText(
+  read("patches/widget/uikit/UIKitAlerts.mm.patch"),
+  "+  if (inPrivateBrowsing) {\n+    return NS_ERROR_NOT_AVAILABLE;",
+  "the alerts backend shows private-browsing notifications"
+);
+{
+  const appSSO = read("patches/netwerk/protocol/http/AppSSOSupport.mm.patch");
+  requireText(appSSO, "+      aBrowsingContext->UsePrivateBrowsing() ||", "private browsing is offered to Apple SSO");
+  requireText(appSSO, '+  return uri && uri->SchemeIs("https");', "non-https documents are offered to Apple SSO");
+  rejectText(appSSO, "GetSystemPrincipal()", "SSO redirects load with the system principal");
+  requireText(appSSO, '+        !(locationURI->SchemeIs("https") || locationURI->SchemeIs("http")) ||', "SSO redirect targets are not limited to http(s)");
+  requireText(appSSO, "+  return symbol ? *static_cast<NSString**>(symbol) : nil;", "missing AppSSO symbols are dereferenced");
+}
+{
+  const drop = read("patches/widget/uikit/GeckoDragDropSupport.mm.patch");
+  requireText(drop, "+static NSString* SanitizedDroppedFileName(NSString* aName) {", "dropped file names are not sanitized");
+  requireText(drop, "+  if (![destination.URLByStandardizingPath.path hasPrefix:directoryPath]) {", "dropped files can be staged outside their directory");
+  requireText(drop, "fileSize.unsignedLongLongValue > kMaxDroppedFileBytes", "dropped files have no size limit");
+  requireText(
+    read("browser/Reynard/AppDelegate.swift"),
+    'appendingPathComponent("GeckoDroppedFiles", isDirectory: true)',
+    "staged dropped files are never removed"
+  );
+}
+requireText(
+  read("browser/Reynard/Client/TabManagement/TabManager.swift"),
+  "let candidates = selectedTabMode == .private ? regularTabs + privateTabs : regularTabs",
+  "regular mode lists private tabs that play audio"
+);
+requireText(
+  read("browser/Reynard/Client/Interface/Coordinators/WebNotificationController.swift"),
+  "notificationCenter.removePendingNotificationRequests(withIdentifiers: [tag])",
+  "closed web notifications can still be delivered"
+);
+
 console.log("Project safety validation passed");

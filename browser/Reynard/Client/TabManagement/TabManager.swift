@@ -158,7 +158,10 @@ final class TabManager: NSObject {
     }
     
     var tabsPlayingAudio: [Tab] {
-        return (regularTabs + privateTabs).filter { $0.state.isPlayingAudio }
+        // reynard-browser-zh: private mode may list regular tabs, but regular
+        // mode never shows private tabs' titles or icons.
+        let candidates = selectedTabMode == .private ? regularTabs + privateTabs : regularTabs
+        return candidates.filter { $0.state.isPlayingAudio }
     }
     
     var openerTab: Tab? {
