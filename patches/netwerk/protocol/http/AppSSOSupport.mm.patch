@@ -480,7 +480,7 @@ index 000000000000..38ae5d1b7c40
 +    // The page that answered, not the system, triggers the redirect.
 +    options.mTriggeringPrincipal =
 +        mozilla::BasePrincipal::CreateContentPrincipal(
-+            responseURI, channel->LoadInfo()->GetOriginAttributes());
++            responseURI, nsCOMPtr<nsILoadInfo>(channel->LoadInfo())->GetOriginAttributes());
 +    RefPtr<CanonicalBrowsingContext> page = mBrowsingContext;
 +    page->LoadURI(locationURI, options, mozilla::IgnoreErrors());
 +    return;
@@ -501,7 +501,7 @@ index 000000000000..38ae5d1b7c40
 +    // locationSpec is ASCII; anything outside a small safe set is written as
 +    // a \u escape so it cannot end the string or the script element.
 +    html.AppendLiteral("<script>location = \"");
-+    for (char c : locationSpec) {
++    for (char c : static_cast<const nsCString&>(locationSpec)) {
 +      if (mozilla::IsAsciiAlphanumeric(c) || strchr("/:.-_?=&%~+#,;@!*()$[]", c)) {
 +        html.Append(c);
 +      } else {
