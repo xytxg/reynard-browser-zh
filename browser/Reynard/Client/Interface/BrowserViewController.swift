@@ -58,6 +58,7 @@ final class BrowserViewController: UIViewController {
     lazy var tabManager: TabManager = TabManager(
         delegate: self,
         sessionHandlerDelegate: self,
+        thumbnailDelegate: self,
         sessionManager: sessionManager,
         promptCoordinator: promptCoordinator,
         permissionCoordinator: permissionCoordinator,
@@ -410,9 +411,6 @@ final class BrowserViewController: UIViewController {
         contentView.onForward = { [weak self] in
             self?.tabManager.goForward()
         }
-        contentView.onHistorySwipeBegan = { [weak self] in
-            self?.captureHistoryThumbnail(isPreparedForNavigation: true)
-        }
         contentView.onErrorAction = { [weak self] action in
             self?.performErrorPageAction(action)
         }
@@ -423,12 +421,10 @@ final class BrowserViewController: UIViewController {
         
         browserChrome.onBack = { [weak self] in
             self?.toolbarController.reset(preserveManualCollapse: true)
-            self?.captureHistoryThumbnail(isPreparedForNavigation: true)
             self?.tabManager.goBack()
         }
         browserChrome.onForward = { [weak self] in
             self?.toolbarController.reset(preserveManualCollapse: true)
-            self?.captureHistoryThumbnail(isPreparedForNavigation: true)
             self?.tabManager.goForward()
         }
         browserChrome.configureNavigationMenus(
@@ -451,7 +447,6 @@ final class BrowserViewController: UIViewController {
                 }
                 
                 self.toolbarController.reset(preserveManualCollapse: true)
-                self.captureHistoryThumbnail(isPreparedForNavigation: true)
                 self.tabManager.goToHistory(offset: direction == .back ? -(index + 1) : index + 1)
             }
         )
@@ -928,7 +923,9 @@ final class BrowserViewController: UIViewController {
     
     @objc private func newTabDisplayOptionDidChange() {
         homepageOverlayCoordinator.updatePresentation(animated: true)
-        captureThumbnail(for: tabManager.selectedTab)
+        if let tab = tabManager.selectedTab {
+            tabManager.thumbnails.captureThumbnail(of: tab)
+        }
     }
     
     @objc func addressBarPositionDidChange() {
