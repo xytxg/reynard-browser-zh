@@ -22823,6 +22823,12 @@
             "state": "translated",
             "value": "Notifications"
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知"
+          }
         }
       }
     },
@@ -24939,6 +24945,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Other"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他"
           }
         }
       }

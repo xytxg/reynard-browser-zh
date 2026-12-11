@@ -10,7 +10,7 @@ let package = Package(
     platforms: [.macOS(.v10_15)],
     dependencies: [
         // Same exact version as browser/Reynard.xcodeproj.
-        .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.20")
+        .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.21")
     ],
     targets: [
         .executableTarget(

@@ -12,12 +12,12 @@ Reynard 保留 Gecko、JIT、应用扩展与侧载架构，正式构建最低支
 
 ## 上游同步状态
 
-当前维护代码已合并原作者仓库截至 `a48d085e755c8df21f799e6d94f87dd05d69639a`
-（2026-12-05，Reynard 0.23.3）的更新，Gecko 为 `FIREFOX_161_0_1_RELEASE`，固定源码提交为
-`33d569888c777e03a147c8318550602589eca55d`。在上游代码基础上保留中文分支的下载安全、
+当前维护代码已合并原作者仓库截至 `50af2523215d5275d0af1b85bd72bf1c962f23d4`
+（2026-12-10，Reynard 0.24.3）的更新，Gecko 为 `FIREFOX_162_0_RELEASE`，固定源码提交为
+`e1faf9f52600559fe0ac1366c4f05c58cf746cd7`。在上游代码基础上保留中文分支的下载安全、
 私密会话保护、iOS 13 最低版本、iOS 27 SDK 编译验证与未签名 IPA 构建。
 
-近期同步包括 Firefox 161.0.1、下载改为流式传输（失败重试、重启后续传、重复下载与存储空间不足提示）、内存紧张时挂起后台标签页、JIT 出错后自动恢复内容进程、修复合成器线程 CALayer 提交崩溃、Firefox 161.0、iPad 多窗口、原生全屏视频播放器与画中画、可自定义工具栏、长按进入阅读模式、更多 DoH 服务商、移动版 PDF 查看器、插件更新检查修复、Firefox 160.0、WebGL 改用 Metal ANGLE、通过自定义 URL Scheme 在其他应用中打开链接、Firefox 159.0.1、修复网站登录失败、Web MIDI 初步支持、离开页面确认（beforeunload）、书签与历史记录的长按菜单、书签/历史记录/插件数据的导入与导出（ZIP 读取在 ZIPFoundation 之上保留本分支的大小与条目限制）、游戏手柄初步支持、网页屏幕常亮（Screen Wake Lock）、地址栏域名后缀纠错、原生网页加载错误页、iOS 26.4 以下的个性化 DDI 挂载、下拉刷新与上下文菜单位置修复、浏览器界面视口的触摸命中坐标修复、about:memory 内存图块 NaN 修复、跟随系统代理与 PAC 设置（本分支缓存 PAC 并改进 VPN 代理识别）、语音输入与音频会话改进、相机方向修复、
+近期同步包括 Firefox 162.0、网页通知（HTML Web Notifications）、原生 Apple 单点登录、从其他应用拖放文件、按主域名清除网站数据、修复 iOS 15–17 切到后台时卡住与标签页偶尔丢失、Firefox 161.0.1、下载改为流式传输（失败重试、重启后续传、重复下载与存储空间不足提示）、内存紧张时挂起后台标签页、JIT 出错后自动恢复内容进程、修复合成器线程 CALayer 提交崩溃、Firefox 161.0、iPad 多窗口、原生全屏视频播放器与画中画、可自定义工具栏、长按进入阅读模式、更多 DoH 服务商、移动版 PDF 查看器、插件更新检查修复、Firefox 160.0、WebGL 改用 Metal ANGLE、通过自定义 URL Scheme 在其他应用中打开链接、Firefox 159.0.1、修复网站登录失败、Web MIDI 初步支持、离开页面确认（beforeunload）、书签与历史记录的长按菜单、书签/历史记录/插件数据的导入与导出（ZIP 读取在 ZIPFoundation 之上保留本分支的大小与条目限制）、游戏手柄初步支持、网页屏幕常亮（Screen Wake Lock）、地址栏域名后缀纠错、原生网页加载错误页、iOS 26.4 以下的个性化 DDI 挂载、下拉刷新与上下文菜单位置修复、浏览器界面视口的触摸命中坐标修复、about:memory 内存图块 NaN 修复、跟随系统代理与 PAC 设置（本分支缓存 PAC 并改进 VPN 代理识别）、语音输入与音频会话改进、相机方向修复、
 JIT 内存预留在 iOS 13 等小地址空间设备上的自动降级、进程 CPU/内存统计、iOS 15 以下文本编辑自动滚动崩溃修复、网页文字原生选择与编辑菜单、
 合成器线程光标崩溃修复、滚动采样改进、通过 Gecko 网络获取上下文菜单图片（支持需登录的图片与 WebP）、
 桌面网站模式改用 macOS Firefox 标识，以及原生文本输入重写、硬件键盘标签页切换与地址栏自动聚焦；
@@ -93,7 +93,7 @@ TrollStore；不再把未经校验的下载地址直接交给 TrollStore。没�
 
 1. 校验中文资源并运行不依赖 Gecko 的纯 Swift 下载安全测试。
 2. 根据 `engine/release.txt` 下载指定 Firefox 源码并应用 `patches/`。
-3. 从源码构建 idevice 静态库和 iOS Gecko。
+3. 从源码构建 iOS Gecko，并用 `tools/development/build-deps.sh` 按固定提交构建 idevice 与 ZIPFoundation 静态库。
 4. 使用真实 `Reynard` Scheme 构建 `Reynard.app`，并设置
    `CODE_SIGNING_ALLOWED=NO`、`CODE_SIGNING_REQUIRED=NO` 和
    `AD_HOC_CODE_SIGNING_ALLOWED=NO`。
@@ -135,7 +135,7 @@ git clone --recursive https://github.com/xytxg/reynard-browser-zh.git
 cd reynard-browser-zh
 ./tools/development/update-gecko.sh
 ./tools/development/apply-patches.sh
-./tools/development/build-idevice.sh
+./tools/development/build-deps.sh
 ./tools/development/build-gecko.sh
 ./tools/release/build-unsigned-app.sh
 version="$(awk -F ' = ' '/^CURRENT_VERSION = / { print $2; exit }' browser/Configuration/Reynard.xcconfig)"

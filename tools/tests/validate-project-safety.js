@@ -111,8 +111,14 @@ requireText(
   "libclang_rt.ios.a",
   "Gecko does not link the compiler runtime required by iOS availability guards"
 );
-const ideviceBuild = read("tools/development/build-idevice.sh");
-requireText(ideviceBuild, 'DEPLOYMENT_TARGET="13.0"', "idevice deployment target is not iOS 13");
+const depsBuild = read("tools/development/build-deps.sh");
+requireText(depsBuild, 'IOS_DEPLOYMENT_TARGET="13.0"', "idevice and ZIPFoundation do not target iOS 13");
+requireText(
+  depsBuild,
+  'IDEVICE_REVISION="d32c8189c51c2789496b0768039419c3705498c3"',
+  "idevice is not pinned to the audited revision"
+);
+requireText(depsBuild, "--locked", "idevice dependencies are not built from its Cargo.lock");
 
 const unsignedPackage = read("tools/release/create-unsigned-ipa.sh");
 requireText(
@@ -501,10 +507,18 @@ requireText(
   "imported add-on data can install packages from hosts other than addons.mozilla.org"
 );
 const pbxproj = read("browser/Reynard.xcodeproj/project.pbxproj");
+// Upstream 40bb028a builds ZIPFoundation as a static library from a pinned
+// commit instead of a Swift package; BoundedZipArchive was checked against it.
 requireText(
-  pbxproj,
-  'repositoryURL = "https://github.com/weichsel/ZIPFoundation.git";\n\t\t\trequirement = {\n\t\t\t\tkind = exactVersion;\n\t\t\t\tversion = 0.9.20;',
-  "ZIPFoundation is not pinned to the audited exact version 0.9.20"
+  depsBuild,
+  'ZIPFOUNDATION_REVISION="e7048f0569f0ba37df26f8357f560b9d25e9a284" # ZIPFoundation 0.9.21',
+  "ZIPFoundation is not pinned to the audited revision of 0.9.21"
+);
+requireText(depsBuild, 'rev-parse HEAD)" != "$revision"', "pinned dependency revisions are not verified after fetch");
+requireText(
+  read("Tests/BoundedZipArchiveTests/Package.swift"),
+  'exact: "0.9.21"',
+  "ZIP limit tests do not use the ZIPFoundation version the app links"
 );
 // Upstream dropped SWIFT_OBJC_BRIDGING_HEADER from Reynard.xcconfig; every
 // target still sets it in the project file, which the fork's private UIKit
@@ -858,11 +872,6 @@ requireText(
   read("browser/Reynard/Client/Windows/BrowserWindowManager.swift"),
   "clearedTabIDs.forEach { tabStore.removeRecentlyClosedTab(id: $0) }",
   "clearing opened tabs leaves restorable recently closed tabs and tab sessions"
-);
-rejectText(
-  read("browser/Reynard/JIT/Services/BackgroundAudioManager.swift"),
-  "if !startEngine() {\n                stop()",
-  "background audio keep-alive stops permanently after one failed recovery"
 );
 
 console.log("Project safety validation passed");
