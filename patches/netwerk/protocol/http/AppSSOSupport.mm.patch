@@ -3,7 +3,7 @@ new file mode 100644
 index 000000000000..38ae5d1b7c40
 --- /dev/null
 +++ b/netwerk/protocol/http/AppSSOSupport.mm
-@@ -0,0 +1,619 @@
+@@ -0,0 +1,620 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -501,7 +501,8 @@ index 000000000000..38ae5d1b7c40
 +    // locationSpec is ASCII; anything outside a small safe set is written as
 +    // a \u escape so it cannot end the string or the script element.
 +    html.AppendLiteral("<script>location = \"");
-+    for (char c : static_cast<const nsCString&>(locationSpec)) {
++    for (uint32_t i = 0; i < locationSpec.Length(); ++i) {
++      char c = locationSpec.CharAt(i);
 +      if (mozilla::IsAsciiAlphanumeric(c) || strchr("/:.-_?=&%~+#,;@!*()$[]", c)) {
 +        html.Append(c);
 +      } else {
