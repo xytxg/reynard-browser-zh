@@ -111,8 +111,14 @@ requireText(
   "libclang_rt.ios.a",
   "Gecko does not link the compiler runtime required by iOS availability guards"
 );
-const ideviceBuild = read("tools/development/build-idevice.sh");
-requireText(ideviceBuild, 'DEPLOYMENT_TARGET="13.0"', "idevice deployment target is not iOS 13");
+const depsBuild = read("tools/development/build-deps.sh");
+requireText(depsBuild, 'IOS_DEPLOYMENT_TARGET="13.0"', "idevice and ZIPFoundation do not target iOS 13");
+requireText(
+  depsBuild,
+  'IDEVICE_REVISION="d32c8189c51c2789496b0768039419c3705498c3"',
+  "idevice is not pinned to the audited revision"
+);
+requireText(depsBuild, "--locked", "idevice dependencies are not built from its Cargo.lock");
 
 const unsignedPackage = read("tools/release/create-unsigned-ipa.sh");
 requireText(
@@ -328,23 +334,39 @@ const downloadStore = read("browser/Reynard/Client/Stores/DownloadStore.swift");
 requireText(downloadStore, "DownloadCleanupPolicy.partition", "date-based download cleanup does not use the tested policy");
 rejectText(downloadStore, "self.persistedDownloads.removeAll()", "download cleanup still contains the original unconditional clear");
 
+rejectText(downloadStore, 'fatalError("Documents directory is unavailable")', "download store still traps without Documents");
+requireText(downloadStore, "decodedAndValidatedEntries(from:)", "download manifest entries are not path-validated");
+requireText(downloadStore, "DownloadFileSafety.uniqueDestinationURL(", "download destinations bypass the tested name policy");
+requireText(downloadStore, "DownloadFileSafety.sanitizedFileName(", "download names bypass the tested sanitizer");
+
+const downloadManager = read("browser/Reynard/Client/SessionManagement/Downloads/DownloadManager.swift");
+requireText(downloadManager, "DownloadProgressSafety.aggregateProgress(", "download progress sums untrusted Content-Length as Int64");
+rejectText(
+  downloadManager,
+  "try? FileManager.default.removeItem(at: URL(fileURLWithPath: localFilePath))",
+  "unknown extension download paths are deleted"
+);
+
+requireText(downloadManager, "DownloadStore.shared.makeUniqueDestinationURL(for: entry.fileName)", "download retries reuse a file name they no longer own");
+requireText(downloadStore, ".filter { $0.isPrivate != true }", "private download records are written to the manifest");
+requireText(
+  read("patches/ipc/glue/NSExtensionUtils.mm.patch"),
+  "respondsToSelector:@selector(_dropAssertion)",
+  "the extension assertion is dropped without checking our own assertion or the selector"
+);
+
 const addonCoordinator = read("browser/Reynard/Client/Interface/Addons/AddonCoordinator.swift");
-const browserTabManager = read("browser/Reynard/Client/Interface/BrowserViewController+TabManager.swift");
 requireText(
   addonCoordinator,
-  "func confirmExternalResponse(_ response: ExternalResponseInfo) async -> Bool",
+  "await self.confirmAddonInstall(from: response)",
   "add-on package downloads are not confirmed before installation"
 );
-requireText(
-  browserTabManager,
-  "return await addonCoordinator.confirmExternalResponse(response)",
-  "the external-response delegate does not call the add-on confirmation API"
-);
-rejectText(
-  browserTabManager,
-  "addonCoordinator.handleExternalResponse(response)",
-  "the external-response delegate calls the removed add-on coordinator API"
-);
+requireText(addonCoordinator, 'url.scheme?.lowercased() == "https"', "add-on installs are intercepted over plain HTTP");
+requireText(addonCoordinator, "readData(maximumLength: maximumLength)", "add-on package bodies are read without a size limit");
+requireText(addonCoordinator, "AddonPackageSafety.validate(fileURL: packageFileURL)", "add-on packages skip the ZIP preflight");
+
+const contentDelegate = read("browser/GeckoView/Delegates/ContentDelegate.swift");
+requireText(contentDelegate, "flags: session.isPrivateMode ? .private : []", "PDF saves from private tabs use the normal network context");
 
 const geckoSession = read("browser/GeckoView/Session/GeckoSession.swift");
 rejectText(
@@ -435,16 +457,15 @@ requireText(mediaSession, "artworkRequestID", "stale media artwork requests can 
 const imagePreviewLoader = read(
   "browser/Reynard/Client/Interface/ContextMenu/ImagePreview/ImagePreviewLoader.swift"
 );
-requireText(imagePreviewLoader, "fetchImageData", "image previews no longer use Gecko networking");
+// Upstream b63b736a moved image previews from the content-process FetchImage
+// actor to GeckoWebExecutor, so the cap now applies while reading the body.
+requireText(imagePreviewLoader, "GeckoWebExecutor.fetch(", "image previews no longer use Gecko networking");
+requireText(imagePreviewLoader, "readData(maximumLength: limit)", "image previews read remote bodies without a size limit");
+requireText(imagePreviewLoader, "tab.isPrivate ? .private : []", "image previews from private tabs use the normal network context");
 requireText(
   imagePreviewLoader,
   "data.count <= maximumSourceDataSize",
-  "image previews fetched through Gecko are not size capped"
-);
-requireText(
-  read("patches/mobile/shared/actors/GeckoViewContentChild.sys.mjs.patch"),
-  "MAX_FETCH_IMAGE_BYTES",
-  "the content process does not cap context menu image fetches before base64 encoding"
+  "data: image previews are not size capped"
 );
 requireText(imagePreviewLoader, "maximumPreviewPixelSize", "image previews are not downsampled");
 
@@ -486,10 +507,18 @@ requireText(
   "imported add-on data can install packages from hosts other than addons.mozilla.org"
 );
 const pbxproj = read("browser/Reynard.xcodeproj/project.pbxproj");
+// Upstream 40bb028a builds ZIPFoundation as a static library from a pinned
+// commit instead of a Swift package; BoundedZipArchive was checked against it.
 requireText(
-  pbxproj,
-  'repositoryURL = "https://github.com/weichsel/ZIPFoundation.git";\n\t\t\trequirement = {\n\t\t\t\tkind = exactVersion;\n\t\t\t\tversion = 0.9.20;',
-  "ZIPFoundation is not pinned to the audited exact version 0.9.20"
+  depsBuild,
+  'ZIPFOUNDATION_REVISION="e7048f0569f0ba37df26f8357f560b9d25e9a284" # ZIPFoundation 0.9.21',
+  "ZIPFoundation is not pinned to the audited revision of 0.9.21"
+);
+requireText(depsBuild, 'rev-parse HEAD)" != "$revision"', "pinned dependency revisions are not verified after fetch");
+requireText(
+  read("Tests/BoundedZipArchiveTests/Package.swift"),
+  'exact: "0.9.21"',
+  "ZIP limit tests do not use the ZIPFoundation version the app links"
 );
 // Upstream dropped SWIFT_OBJC_BRIDGING_HEADER from Reynard.xcconfig; every
 // target still sets it in the project file, which the fork's private UIKit
@@ -844,10 +873,46 @@ requireText(
   "clearedTabIDs.forEach { tabStore.removeRecentlyClosedTab(id: $0) }",
   "clearing opened tabs leaves restorable recently closed tabs and tab sessions"
 );
-rejectText(
-  read("browser/Reynard/JIT/Services/BackgroundAudioManager.swift"),
-  "if !startEngine() {\n                stop()",
-  "background audio keep-alive stops permanently after one failed recovery"
+
+// reynard-browser-zh 0.24.3 review: web notifications, Apple SSO and drops.
+requireText(
+  read("patches/mobile/ios/app/mobile.js.patch"),
+  '+pref("dom.webnotifications.privateBrowsing.enabled", false);',
+  "private tabs can post web notifications into Notification Center"
+);
+requireText(
+  read("patches/widget/uikit/UIKitAlerts.mm.patch"),
+  "+  if (inPrivateBrowsing) {\n+    return NS_ERROR_NOT_AVAILABLE;",
+  "the alerts backend shows private-browsing notifications"
+);
+{
+  const appSSO = read("patches/netwerk/protocol/http/AppSSOSupport.mm.patch");
+  requireText(appSSO, "+      aBrowsingContext->UsePrivateBrowsing() ||", "private browsing is offered to Apple SSO");
+  requireText(appSSO, '+  return uri && uri->SchemeIs("https");', "non-https documents are offered to Apple SSO");
+  rejectText(appSSO, "GetSystemPrincipal()", "SSO redirects load with the system principal");
+  requireText(appSSO, '+        !(locationURI->SchemeIs("https") || locationURI->SchemeIs("http")) ||', "SSO redirect targets are not limited to http(s)");
+  requireText(appSSO, "+  return symbol ? *static_cast<NSString**>(symbol) : nil;", "missing AppSSO symbols are dereferenced");
+}
+{
+  const drop = read("patches/widget/uikit/GeckoDragDropSupport.mm.patch");
+  requireText(drop, "+static NSString* SanitizedDroppedFileName(NSString* aName) {", "dropped file names are not sanitized");
+  requireText(drop, "+  if (![destination.URLByStandardizingPath.path hasPrefix:directoryPath]) {", "dropped files can be staged outside their directory");
+  requireText(drop, "fileSize.unsignedLongLongValue > kMaxDroppedFileBytes", "dropped files have no size limit");
+  requireText(
+    read("browser/Reynard/AppDelegate.swift"),
+    'appendingPathComponent("GeckoDroppedFiles", isDirectory: true)',
+    "staged dropped files are never removed"
+  );
+}
+requireText(
+  read("browser/Reynard/Client/TabManagement/TabManager.swift"),
+  "let candidates = selectedTabMode == .private ? regularTabs + privateTabs : regularTabs",
+  "regular mode lists private tabs that play audio"
+);
+requireText(
+  read("browser/Reynard/Client/Interface/Coordinators/WebNotificationController.swift"),
+  "notificationCenter.removePendingNotificationRequests(withIdentifiers: [tag])",
+  "closed web notifications can still be delivered"
 );
 
 console.log("Project safety validation passed");

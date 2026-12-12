@@ -20,4 +20,6 @@ research/
 dist/
 build/
 __pycache__/
-browser/Reynard/JIT/RPPairing/libidevice_ffi.a
+browser/Reynard/ThirdParty/idevice/libidevice_ffi.a
+browser/Reynard/ThirdParty/ZIPFoundation/libZIPFoundation.a
+browser/Reynard/ThirdParty/ZIPFoundation/ZIPFoundation.swiftmodule

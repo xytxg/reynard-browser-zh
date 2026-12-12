@@ -33,24 +33,24 @@
 | 字段 | 值 |
 | --- | --- |
 | 上游仓库 | `https://github.com/minh-ton/reynard-browser` |
-| 已合并到的上游提交 | `337bc70141cbe52f2a6d57ff50f051f12041a53e`（Reynard 0.23.3） |
-| 上一次基线 | `bade4045b23905e2b378f34abcd6ef2bf8fc4be0` |
-| Gecko | `FIREFOX_161_0_RELEASE`，固定提交 `9c70d5d48c866afc2e581d6b7ff6de98a1371d99` |
-| 合并日期 | 2026-12-01（同步分支 `sync/upstream-0.23.3`） |
-| 方式 | `6114ed61..25aa6da1`、`25aa6da1..55919a66`、`55919a66..860bb6f4`、`860bb6f4..6e84bfca`、`6e84bfca..e5276402`、`e5276402..072dc3a5`、`072dc3a5..8ded3486`、`8ded3486..bade4045`、`bade4045..fde6cbfe`、`fde6cbfe..337bc701` 十段 `git format-patch` + `git am -3` |
+| 已合并到的上游提交 | `50af2523215d5275d0af1b85bd72bf1c962f23d4`（Reynard 0.24.3） |
+| 上一次基线 | `337bc70141cbe52f2a6d57ff50f051f12041a53e`（v0.23.3-zh.1；中间的 `a48d085e` 同步分支未单独发布） |
+| Gecko | `FIREFOX_162_0_RELEASE`，固定提交 `e1faf9f52600559fe0ac1366c4f05c58cf746cd7` |
+| 合并日期 | 2026-12-11（同步分支 `sync/upstream-0.24.3`） |
+| 方式 | `6114ed61..25aa6da1`、`25aa6da1..55919a66`、`55919a66..860bb6f4`、`860bb6f4..6e84bfca`、`6e84bfca..e5276402`、`e5276402..072dc3a5`、`072dc3a5..8ded3486`、`8ded3486..bade4045`、`bade4045..fde6cbfe`、`fde6cbfe..337bc701`、`337bc701..a48d085e`、`a48d085e..50af2523` 十二段 `git format-patch` + `git am -3` |
 
 各版本的同步内容见 [`CHANGELOG.md`](../CHANGELOG.md)。
 
 ### 2. 汉化
 
 当 iOS 首选语言为简体中文时自动使用中文，英文资源保留。数字由
-`node tools/tests/validate-localizations.js` 输出，并与上游同一基线（`337bc701`）的同名字符串表逐键比对得出
-（统计时本仓库为同步分支 `sync/upstream-0.23.3`；上游表中值为空的 `zh-Hans` 按“缺少中文”计）。校验脚本会检查每个键都有 `zh-Hans` 译文、占位符一致，
+`node tools/tests/validate-localizations.js` 输出，并与上游同一基线（`50af2523`）的同名字符串表逐键比对得出
+（统计时本仓库为同步分支 `sync/upstream-0.24.3`；上游表中值为空的 `zh-Hans` 按“缺少中文”计）。校验脚本会检查每个键都有 `zh-Hans` 译文、占位符一致，
 以及源码中 `NSLocalizedString` 的键都已收录。
 
 | 范围 | 文件 | 条数 | 其中来自本分支 |
 | --- | --- | --- | --- |
-| 应用界面 | `browser/Reynard/Resources/Localizable.xcstrings` | 599（全部有中文） | 新增中文 171 条（57 条为上游目录中没有的键，114 条为上游缺少中文的键，其中 6 条是本次同步的工具栏自定义文字），并修订上游中文 15 条；其余 413 条沿用上游中文 |
+| 应用界面 | `browser/Reynard/Resources/Localizable.xcstrings` | 599（全部有中文） | 新增中文 171 条（48 条为上游目录中没有的键，123 条为上游缺少中文的键，其中 9 条是本次同步的下载提示、网页通知与网站权限文字），并修订上游中文 15 条；其余 413 条沿用上游中文 |
 | 附加组件 | `browser/Reynard/Client/Interface/Addons/AddonLocalizable.xcstrings` | 72 | 0（上游自带中文，本分支只做校验） |
 | 设置 | `browser/Reynard/Client/Interface/Library/Settings/SettingsLocalizable.xcstrings` | 50 | 9（均为上游目录中没有的键） |
 | 网页错误页 | `browser/Reynard/Client/Interface/ContentView/WebContentErrorLocalizable.xcstrings` | 69 | 0（上游 `6c8ca44d`，即本仓库 `de6f0ef1`，随错误页一同带来 Firefox 中文译文；本分支在 `e769b573` 中把该表纳入校验） |
@@ -79,7 +79,8 @@
    文件：`browser/Reynard/Client/Interface/Addons/AddonPackageSafety.swift`；提交：`0fca4e07`、`633c0cf8`；测试：`Tests/AddonPackageSafetyTests.swift`。
 5. 外部链接与 `reynard://` 包装链接只允许最终目标为 HTTP/HTTPS。
    文件：`browser/Reynard/Client/Shared/IncomingBrowserURL.swift`；提交：`0fca4e07`；测试：`Tests/IncomingBrowserURLTests.swift`。
-6. 上下文菜单图片在内容进程内限制为 20 MiB，避免超大图片耗尽内存。
+6. 上下文菜单图片限制为 20 MiB，避免超大图片耗尽内存。上游 `b63b736a` 改由 `GeckoWebExecutor` 获取后，上限在读取响应体时生效，私密标签页使用私密网络上下文。
+   文件：`ImagePreviewLoader.swift`、`InputStream+Data.swift`。
    文件：`patches/mobile/shared/actors/GeckoViewContentChild.sys.mjs.patch`；提交：`5a8156b8`。
 
 **隐私与稳定性**
@@ -89,7 +90,7 @@
    `browser/Reynard/Client/SessionManagement/SessionManager.swift` 等；提交：`41c84d88`、`b29693c0`、`49fb7ef1`。
    上游 0.23 起改为多窗口标签数据库、导航历史不再落盘后，这些保护已移植到按窗口保存的新结构（见第 16 条）。
 8. 清除已打开标签页时一并清除最近关闭的标签与持久化会话/缩略图；`BoundedURLDataLoader` 加锁消除竞态；
-   附加组件图标加载失败不再循环刷新；`ZipArchiveReader` 修复悬空指针（该文件已随上游改用 ZIPFoundation 删除，限制见第 13 条）；后台音频保活失败后按指数退避重试。
+   附加组件图标加载失败不再循环刷新；`ZipArchiveReader` 修复悬空指针（该文件已随上游改用 ZIPFoundation 删除，限制见第 13 条）；后台音频保活失败后按指数退避重试（上游 `81a31374` 已删除 JIT 后台音频保活）。
    提交：`23abe1c2`。
 9. 系统代理：PAC 条目缺少 URL 或脚本时按直连处理，不再崩溃；未配置代理时直接返回 DIRECT；PAC 文件直连下载并缓存 60 秒（失败 15 秒内不重试），
    脚本本地执行，超时 15 秒；识别 VPN 按网络接口下发的代理（`__SCOPED__`）；跳过缺少主机/端口或类型不支持的条目，无可用条目时回退直连；
@@ -103,7 +104,7 @@
 12. 网站权限按完整来源（`scheme://host[:port]`，默认端口规范化、IPv6 加方括号）保存，旧的仅域名记录备份到 `legacy_site_permissions` 并停用；
     照片/视频上传优先使用文件型表示，图片数据回退限制 16 MiB。
     文件：`browser/Reynard/Client/Stores/SitePermissionStore.swift`、`browser/Reynard/Client/Shared/URLUtils.swift`、`FilePickerStaging.swift` 等；提交：`e50e632c`；测试：`Tests/IncomingBrowserURLTests.swift`。
-13. 上游改用 ZIPFoundation 0.9.20 后，`BoundedZipArchive` 在其上限制条目数、单项与累计解压大小，解压超过声明大小立即中止，并校验 CRC-32 与条目路径；
+13. 上游改用 ZIPFoundation（现为 0.9.21，由 `build-deps.sh` 按固定提交构建为静态库）后，`BoundedZipArchive` 在其上限制条目数、单项与累计解压大小，解压超过声明大小立即中止，并校验 CRC-32 与条目路径；
     附加组件图标（XPI）沿用原 `ZipArchiveReader` 的限制（≤128 MiB、≤4096 条目、单项 ≤8 MiB）。
     文件：`browser/Reynard/Client/Utilities/BoundedZipArchive.swift`、`AddonIconLoader.swift`；提交：`d4831742`；测试：`Tests/BoundedZipArchiveTests/`（`d342c6ca`）。
 14. 数据导入（上游 `2e504a80`）按不可信输入处理：ZIP 流式解压（单项 ≤512 MiB、累计 ≤1 GiB、可导入文件 ≤64 个）、书签 HTML ≤64 MiB、
@@ -116,6 +117,14 @@
     启动时删除旧版写入的 `AppData/TabSessions` 导航历史；内存中的前进/后退缩略图在标签关闭或数据清除后不会被迟到的编码写回，调整一个窗口只清除该窗口的预览；
     清除已打开的标签页只移除这些标签的最近关闭记录。
     文件：`TabManagementStore.swift`、`NavigationHistoryStore.swift`、`BrowserWindowManager.swift`、`TabManager.swift`、`SessionManager.swift`；提交：`2ad1aac8`（合并时）、`6d764316`。
+17. 下载改为流式传输（上游 `ad74d8f4`）：移植第 3 条的文件名清理与目录限制，下载清单逐条校验路径并保留备份，Documents 不可用时拒绝下载而不崩溃；
+    “清除下载”只删除本应用记录的文件，不再清空整个 Downloads 目录；工具栏进度改用防溢出的汇总；扩展下载完成时不移动或删除未登记的路径；
+    重试使用新的唯一文件名，暂停作废正在读取的一轮，私密下载记录只在内存中；确认框保留来源、大小与类型；附加组件安装（仅 HTTPS 的 addons.mozilla.org）先确认，读取上限 128 MiB 并做 ZIP 预检；私密标签页保存 PDF 使用私密网络上下文。
+    文件：`DownloadStore.swift`、`DownloadManager.swift`、`DownloadsCoordinator.swift`、`AddonCoordinator.swift`、`ContentDelegate.swift`；提交：`ae9a4f5b`（合并时）、`5c1c079a`。
+18. 网页通知、Apple 单点登录与拖放（上游 0.24.x）：私密标签页不能发送网页通知（系统通知中心会保存内容），关闭的通知同时撤回待投递项；
+    私密标签页与非 HTTPS 页面不交给系统 SSO，回跳地址只接受 http(s)、以响应页面身份加载并转义，私有符号缺失时回退；
+    拖入文件清理文件名并限制在暂存目录，单个 2 GiB、每次 32 项，启动时删除暂存；普通模式不列出播放中的私密标签页。
+    文件：`mobile.js.patch`、`UIKitAlerts.mm.patch`、`AppSSOSupport.mm.patch`、`GeckoDragDropSupport.mm.patch`、`WebNotificationController.swift`、`AppDelegate.swift`、`TabManager.swift`。
 
 所有上述约束由 `tools/tests/validate-project-safety.js` 做静态断言，PR 与 `main` 推送时运行。
 
@@ -124,10 +133,10 @@
 | 方面 | 本分支的做法 | 文件 / 提交 |
 | --- | --- | --- |
 | iOS 13 兼容 | 发布包最低系统 iOS 13.0。额外的运行时可用性补丁：`NativeLayerCA.mm` 的 iOS 14/15 接口加 `@available` 保护；Firefox 156 起使用的 iOS 14 HDR 色彩空间常量加保护；Gecko 链接时显式加入 `libclang_rt.ios.a`，使可用性检查在新 SDK 下正常工作；私有类 `_UIContextMenuStyle` 改为弱链接（`API_AVAILABLE(ios(14.0))`）。 | `patches/zz-compat/iOS13RuntimeAvailability.patch`（`46a3d127`、`44387bc9`、`e967e530`）；`tools/development/build-gecko.sh`（`0fca4e07`）；`browser/Reynard/Bridging/UIKit+Private.h`（`980335dc`） |
-| iOS 27 SDK 检查 | 发布包保持 iOS 13 目标，另用 Xcode 27 单独编译并检查 iOS 27 SDK 加载命令；打包时把无扩展名的 `XUL` 规范化为 `XUL.dylib`。 | `06d0c4ed`、`74e4a986`；`tools/release/create-unsigned-ipa.sh`、`tools/release/verify-unsigned-ipa.py` |
+| iOS 27 SDK 检查 | 上游自 `40bb028a` 起改用 Xcode 27.2 构建并关闭部署目标检查；本分支发布包仍用 Xcode 26 构建、保持 iOS 13 目标，另用 Xcode 27 单独编译（含重新构建 ZIPFoundation，因为 `.swiftmodule` 只能被同版本编译器加载）并检查 iOS 27 SDK 加载命令；打包时把无扩展名的 `XUL` 规范化为 `XUL.dylib`。上游同期改写的分段构建工作流未采用，本分支沿用自己的分段续编（见下文）。 | `06d0c4ed`、`74e4a986`；`tools/release/create-unsigned-ipa.sh`、`tools/release/verify-unsigned-ipa.py` |
 | AppleVT（VideoToolbox） | 把 iOS 17 解码器键与 iOS 17.4 编码器键的引用放进对应的运行时可用性分支，不再在 iOS 13 上引用。 | `patches/dom/media/platforms/apple/AppleVTDecoder.cpp.patch`、`AppleVTEncoder.cpp.patch`（`bba67053`） |
 | JIT 开发者磁盘映像（DDI） | 上游从 `github.com/doronz88/DeveloperDiskImage/raw/refs/heads/main` 下载且不校验哈希；本分支固定到 `doronz88/DeveloperDiskImage` 修订 `6eae353ae694bda1c421d4a3eee5459ae59c99a1`，只允许 `raw.githubusercontent.com`，Cryptex（iOS 26.4+，5 个文件）与 Personalized（iOS 26.4 以下，3 个文件）均校验大小与 SHA-256，失败即清理。 | `browser/Reynard/JIT/RPPairing/DDIManager.swift`（`e967e530`、`23abe1c2`、`3b69b2eb`） |
-| ZIP 读取 | 上游用 ZIPFoundation（`exactVersion` 0.9.20）读取附加组件图标与导入文件；本分支所有不可信 ZIP 都经 `BoundedZipArchive` 读取（见第 3 节第 13、14 条），项目安全检查断言 ZIPFoundation 固定版本。上游从 `Reynard.xcconfig` 删除 `SWIFT_OBJC_BRIDGING_HEADER` 不影响本分支：6 个 Swift 目标配置在工程文件中仍各自设置桥接头（含 `UIKit+Private.h`），并由安全检查断言。 | `BoundedZipArchive.swift`（`d4831742`、`e3c210d2`）、`tools/tests/validate-project-safety.js` |
+| ZIP 读取 | 上游用 ZIPFoundation 读取附加组件图标与导入文件，自 `40bb028a` 起由 `tools/development/build-deps.sh` 从固定提交 `e7048f05`（0.9.21）编译为静态库；本分支所有不可信 ZIP 都经 `BoundedZipArchive` 读取（见第 3 节第 13、14 条），项目安全检查断言该固定提交，ZIP 限制测试使用同一版本。上游从 `Reynard.xcconfig` 删除 `SWIFT_OBJC_BRIDGING_HEADER` 不影响本分支：6 个 Swift 目标配置在工程文件中仍各自设置桥接头（含 `UIKit+Private.h`），并由安全检查断言。 | `BoundedZipArchive.swift`（`d4831742`、`e3c210d2`）、`tools/tests/validate-project-safety.js` |
 | 越狱包依赖 | 打包时下载的上游 0.10.0 IPA 及从中取出的 `libswift_Concurrency.dylib` 均固定 SHA-256。 | `tools/release/create-ipa.sh`（`3a9aa1c2`） |
 | 更新 / 下载 | 见第 3 节 1–6 条。 | 同上 |
 | CI：Gecko 分段续编 | 冷编译的 Gecko 每种变体最多 4 段（`p1`–`p4`）；每段在作业开始 320 分钟后停止，把整个对象目录、`~/.mozbuild` 引导工具链与 sccache 上传为 artifact，下一段在相同路径与相同 Rust/Xcode/sccache 版本下续编，续编前校验 configure 记录的工具路径。构建设置 `MOZ_NOSPAM=1`（不调用 terminal-notifier）；启动 10 分钟无输出即打印进程树、mach 的 Python/原生栈与 syspolicyd 日志，清理 `~/.mozbuild/glean` 与虚拟环境锁后在同一轮重启，最多重试 2 次，仍卡住才以状态 70 失败；状态 70 的作业不保存依赖缓存。 | `.github/workflows/build-gecko.yml`、`tools/development/build-gecko-pass.sh`（`a101aa5a`、`5125b199`、`3b92b753`、`6f968111`） |
@@ -177,11 +186,11 @@ The current baseline is recorded in [`.github/upstream-sync.json`](../.github/up
 | Field | Value |
 | --- | --- |
 | Upstream repository | `https://github.com/minh-ton/reynard-browser` |
-| Upstream commit merged up to | `337bc70141cbe52f2a6d57ff50f051f12041a53e` (Reynard 0.23.3) |
-| Previous baseline | `bade4045b23905e2b378f34abcd6ef2bf8fc4be0` |
-| Gecko | `FIREFOX_161_0_RELEASE`, pinned commit `9c70d5d48c866afc2e581d6b7ff6de98a1371d99` |
-| Integration date | 2026-12-01 (sync branch `sync/upstream-0.23.3`) |
-| Method | `git format-patch` + `git am -3` in ten ranges: `6114ed61..25aa6da1`, `25aa6da1..55919a66`, `55919a66..860bb6f4`, `860bb6f4..6e84bfca`, `6e84bfca..e5276402`, `e5276402..072dc3a5`, `072dc3a5..8ded3486`, `8ded3486..bade4045`, `bade4045..fde6cbfe`, `fde6cbfe..337bc701` |
+| Upstream commit merged up to | `50af2523215d5275d0af1b85bd72bf1c962f23d4` (Reynard 0.24.3) |
+| Previous baseline | `337bc70141cbe52f2a6d57ff50f051f12041a53e` (v0.23.3-zh.1; the intermediate `a48d085e` sync branch was not released separately) |
+| Gecko | `FIREFOX_162_0_RELEASE`, pinned commit `e1faf9f52600559fe0ac1366c4f05c58cf746cd7` |
+| Integration date | 2026-12-11 (sync branch `sync/upstream-0.24.3`) |
+| Method | `git format-patch` + `git am -3` in twelve ranges: `6114ed61..25aa6da1`, `25aa6da1..55919a66`, `55919a66..860bb6f4`, `860bb6f4..6e84bfca`, `6e84bfca..e5276402`, `e5276402..072dc3a5`, `072dc3a5..8ded3486`, `8ded3486..bade4045`, `bade4045..fde6cbfe`, `fde6cbfe..337bc701`, `337bc701..a48d085e`, `a48d085e..50af2523` |
 
 What each sync brought in is listed in [`CHANGELOG.md`](../CHANGELOG.md) (in Chinese).
 
@@ -189,18 +198,18 @@ What each sync brought in is listed in [`CHANGELOG.md`](../CHANGELOG.md) (in Chi
 
 The app switches to Simplified Chinese when it is the preferred iOS language; English resources are kept. The numbers
 come from `node tools/tests/validate-localizations.js` and from a key-by-key comparison with the same string tables at the
-upstream baseline (`337bc701`), counted on this repository's sync branch `sync/upstream-0.23.3` (an empty upstream `zh-Hans` value counts as missing). The script checks that every key has a
+upstream baseline (`50af2523`), counted on this repository's sync branch `sync/upstream-0.24.3` (an empty upstream `zh-Hans` value counts as missing). The script checks that every key has a
 `zh-Hans` value with matching placeholders and that every `NSLocalizedString` key used in the source is in a table.
 
 | Scope | File | Entries | Contributed by this fork |
 | --- | --- | --- | --- |
-| App UI | `browser/Reynard/Resources/Localizable.xcstrings` | 599 (all translated) | 171 new Chinese entries (57 keys not in the upstream table, 114 upstream keys without Chinese, 6 of them this sync's toolbar customization strings) and 15 revised upstream translations; the other 413 use upstream's Chinese |
+| App UI | `browser/Reynard/Resources/Localizable.xcstrings` | 599 (all translated) | 171 new Chinese entries (48 keys not in the upstream table, 123 upstream keys without Chinese, 9 of them this sync's download, web notification and site permission strings) and 15 revised upstream translations; the other 413 use upstream's Chinese |
 | Add-ons | `browser/Reynard/Client/Interface/Addons/AddonLocalizable.xcstrings` | 72 | 0 (upstream ships Chinese; the fork only validates it) |
 | Settings | `browser/Reynard/Client/Interface/Library/Settings/SettingsLocalizable.xcstrings` | 50 | 9 (all keys not in the upstream table) |
 | Web error pages | `browser/Reynard/Client/Interface/ContentView/WebContentErrorLocalizable.xcstrings` | 69 | 0 (upstream `6c8ca44d`, `de6f0ef1` in this repository, brought Firefox's Chinese with the error pages; the fork added the table to validation in `e769b573`) |
 | Permission prompts and display names | three `zh-Hans.lproj/InfoPlist.strings` (app 7, OpenIn extension 1, Helper extension 1) | 9 | 9 (upstream has no such files) |
 
-The four string tables hold 784 entries, plus 9 in `InfoPlist.strings`. The fork's own translation work is the
+The four string tables hold 790 entries, plus 9 in `InfoPlist.strings`. The fork's own translation work is the
 "Contributed by this fork" column; Chinese already provided upstream should not be counted as the fork's.
 
 ### 3. Fixes and hardening
@@ -227,7 +236,9 @@ Changes this fork adds on top of upstream (paths are relative to the repository 
    File: `browser/Reynard/Client/Interface/Addons/AddonPackageSafety.swift`; commits `0fca4e07`, `633c0cf8`; tests: `Tests/AddonPackageSafetyTests.swift`.
 5. External links and `reynard://` wrapper links must resolve to HTTP/HTTPS.
    File: `browser/Reynard/Client/Shared/IncomingBrowserURL.swift`; commit `0fca4e07`; tests: `Tests/IncomingBrowserURLTests.swift`.
-6. Context-menu image fetches are capped at 20 MiB in the content process so a huge image cannot exhaust memory.
+6. Context-menu image fetches are capped at 20 MiB so a huge image cannot exhaust memory. Since upstream `b63b736a` moved them to
+   `GeckoWebExecutor`, the cap applies while reading the response body, and private tabs use the private network context.
+   Files: `ImagePreviewLoader.swift`, `InputStream+Data.swift`.
    File: `patches/mobile/shared/actors/GeckoViewContentChild.sys.mjs.patch`; commit `5a8156b8`.
 
 **Privacy and stability**
@@ -240,7 +251,7 @@ Changes this fork adds on top of upstream (paths are relative to the repository 
    protections have been carried over to the new structure (see item 16).
 8. Clearing open tabs also clears recently closed tabs and persisted sessions/thumbnails; `BoundedURLDataLoader` is locked
    against a cancel/finish race; failed add-on icon loads no longer cause a refresh loop; a dangling pointer in
-   `ZipArchiveReader` is fixed (the file was removed when upstream moved to ZIPFoundation; see item 13); background-audio keep-alive retries with exponential backoff. Commit `23abe1c2`.
+   `ZipArchiveReader` is fixed (the file was removed when upstream moved to ZIPFoundation; see item 13); background-audio keep-alive retries with exponential backoff (upstream `81a31374` has since removed the JIT background-audio keep-alive). Commit `23abe1c2`.
 9. System proxy: PAC entries without a URL or script resolve to no proxy instead of crashing; with no proxy configured the
    lookup answers DIRECT at once; the PAC file is fetched directly and cached for 60 s (a failed fetch is not retried for
    15 s), its script runs locally with a 15 s timeout; per-interface VPN proxies (`__SCOPED__`) are recognized; entries
@@ -256,7 +267,7 @@ Changes this fork adds on top of upstream (paths are relative to the repository 
     host-only rows are copied to `legacy_site_permissions` and deactivated. Photo/video uploads prefer file-backed
     representations, and the image data fallback is capped at 16 MiB.
     Files: `browser/Reynard/Client/Stores/SitePermissionStore.swift`, `browser/Reynard/Client/Shared/URLUtils.swift`, `FilePickerStaging.swift` and others; commit `e50e632c`; tests: `Tests/IncomingBrowserURLTests.swift`.
-13. Upstream switched to ZIPFoundation 0.9.20; `BoundedZipArchive` adds entry-count, per-entry and total expanded-size limits on
+13. Upstream switched to ZIPFoundation (now 0.9.21, built as a static library from a pinned commit by `build-deps.sh`); `BoundedZipArchive` adds entry-count, per-entry and total expanded-size limits on
     top of it, stops a deflate stream that grows beyond its declared size, and checks CRC-32 and entry paths. Add-on icons
     (XPI) keep the former `ZipArchiveReader` limits (≤128 MiB, ≤4096 entries, ≤8 MiB per entry).
     Files: `browser/Reynard/Client/Utilities/BoundedZipArchive.swift`, `AddonIconLoader.swift`; commit `d4831742`; tests: `Tests/BoundedZipArchiveTests/` (`d342c6ca`).
@@ -276,6 +287,22 @@ Changes this fork adds on top of upstream (paths are relative to the repository 
     removes only those tabs' Recently Closed records.
     Files: `TabManagementStore.swift`, `NavigationHistoryStore.swift`, `BrowserWindowManager.swift`, `TabManager.swift`,
     `SessionManager.swift`; commits `2ad1aac8` (during the merge), `6d764316`.
+17. Streamed downloads (upstream `ad74d8f4`): the file-name sanitizing and directory containment of item 3 are carried over,
+    each download manifest entry is path-checked and a backup is kept, and downloads are refused instead of crashing when
+    Documents is unavailable. Clearing downloads removes only files the app recorded rather than the whole Downloads folder;
+    toolbar progress uses the overflow-safe sum; finishing an extension download never moves or deletes an unregistered path.
+    Retry uses a fresh unique name, pausing invalidates the transfer in flight, and private download records stay in memory.
+    The confirmation keeps source, size and type; add-on installs (HTTPS addons.mozilla.org only) are confirmed first, read
+    with a 128 MiB cap and ZIP-preflighted; saving a PDF from a private tab uses the private network context.
+    Files: `DownloadStore.swift`, `DownloadManager.swift`, `DownloadsCoordinator.swift`, `AddonCoordinator.swift`,
+    `ContentDelegate.swift`; commits `ae9a4f5b` (during the merge), `5c1c079a`.
+18. Web notifications, Apple SSO and drops (upstream 0.24.x): private tabs cannot post web notifications (Notification Center
+    stores their content), and closing a notification also withdraws a pending request. Private tabs and non-https pages are
+    not offered to system SSO; redirect targets must be http(s), load with the responding page's principal and are escaped,
+    and missing private symbols fall back to the web path. Dropped file names are sanitized and kept inside the staging
+    directory, with 2 GiB per file and 32 items per drop, and staged files are removed at launch. Regular mode does not list
+    private tabs that play audio. Files: `mobile.js.patch`, `UIKitAlerts.mm.patch`, `AppSSOSupport.mm.patch`,
+    `GeckoDragDropSupport.mm.patch`, `WebNotificationController.swift`, `AppDelegate.swift`, `TabManager.swift`.
 
 These constraints are asserted statically by `tools/tests/validate-project-safety.js`, which runs on pull requests and
 pushes to `main`.
@@ -285,10 +312,10 @@ pushes to `main`.
 | Area | What this fork does | Files / commits |
 | --- | --- | --- |
 | iOS 13 compatibility | Shipping packages target iOS 13.0. Extra runtime-availability patches: `@available` guards for iOS 14/15 APIs in `NativeLayerCA.mm`; a guard for the iOS 14 HDR color-space constants used since Firefox 156; `libclang_rt.ios.a` linked explicitly into Gecko so availability checks work with newer SDKs; the private `_UIContextMenuStyle` class weak-linked (`API_AVAILABLE(ios(14.0))`). | `patches/zz-compat/iOS13RuntimeAvailability.patch` (`46a3d127`, `44387bc9`, `e967e530`); `tools/development/build-gecko.sh` (`0fca4e07`); `browser/Reynard/Bridging/UIKit+Private.h` (`980335dc`) |
-| iOS 27 SDK checks | Packages keep the iOS 13 target; a separate Xcode 27 build checks the iOS 27 SDK load commands; packaging renames the extensionless `XUL` to `XUL.dylib`. | `06d0c4ed`, `74e4a986`; `tools/release/create-unsigned-ipa.sh`, `tools/release/verify-unsigned-ipa.py` |
+| iOS 27 SDK checks | Upstream builds with Xcode 27.2 since `40bb028a` and turns off the deployment-target diagnostic; this fork still builds packages with Xcode 26 at the iOS 13 target, and a separate Xcode 27 build (which rebuilds ZIPFoundation, since a `.swiftmodule` only loads in the compiler that made it) checks the iOS 27 SDK load commands; packaging renames the extensionless `XUL` to `XUL.dylib`. Upstream's rewritten staged build workflow is not adopted; the fork keeps its own resumable passes (below). | `06d0c4ed`, `74e4a986`; `tools/release/create-unsigned-ipa.sh`, `tools/release/verify-unsigned-ipa.py` |
 | AppleVT (VideoToolbox) | References to the iOS 17 decoder key and iOS 17.4 encoder keys are moved inside their runtime-availability branches, so iOS 13 never touches them. | `patches/dom/media/platforms/apple/AppleVTDecoder.cpp.patch`, `AppleVTEncoder.cpp.patch` (`bba67053`) |
 | JIT Developer Disk Image (DDI) | Upstream downloads from `github.com/doronz88/DeveloperDiskImage/raw/refs/heads/main` without hash checks; this fork pins `doronz88/DeveloperDiskImage` at revision `6eae353ae694bda1c421d4a3eee5459ae59c99a1`, allows only `raw.githubusercontent.com`, and verifies size and SHA-256 of both the Cryptex set (iOS 26.4+, 5 files) and the Personalized set (below iOS 26.4, 3 files), deleting them on failure. | `browser/Reynard/JIT/RPPairing/DDIManager.swift` (`e967e530`, `23abe1c2`, `3b69b2eb`) |
-| ZIP reading | Upstream reads add-on icons and imported files with ZIPFoundation (`exactVersion` 0.9.20); in this fork every untrusted ZIP goes through `BoundedZipArchive` (items 13 and 14 in section 3), and the project safety check asserts the pinned version. Upstream removing `SWIFT_OBJC_BRIDGING_HEADER` from `Reynard.xcconfig` does not affect the fork: the 6 Swift target configurations still set the bridging header (which imports `UIKit+Private.h`) in the project file, which the safety check asserts. | `BoundedZipArchive.swift` (`d4831742`, `e3c210d2`), `tools/tests/validate-project-safety.js` |
+| ZIP reading | Upstream reads add-on icons and imported files with ZIPFoundation, built since `40bb028a` as a static library from pinned commit `e7048f05` (0.9.21) by `tools/development/build-deps.sh`; in this fork every untrusted ZIP goes through `BoundedZipArchive` (items 13 and 14 in section 3), the project safety check asserts the pinned commit, and the ZIP limit tests use the same version. Upstream removing `SWIFT_OBJC_BRIDGING_HEADER` from `Reynard.xcconfig` does not affect the fork: the 6 Swift target configurations still set the bridging header (which imports `UIKit+Private.h`) in the project file, which the safety check asserts. | `BoundedZipArchive.swift` (`d4831742`, `e3c210d2`), `tools/tests/validate-project-safety.js` |
 | Jailbroken package dependency | The upstream 0.10.0 IPA downloaded at packaging time and the `libswift_Concurrency.dylib` extracted from it are pinned by SHA-256. | `tools/release/create-ipa.sh` (`3a9aa1c2`) |
 | Updates / downloads | See items 1–6 in section 3. | As above |
 | CI: multi-pass Gecko | A cold Gecko build runs in up to 4 passes per flavor (`p1`–`p4`). Each pass stops 320 minutes after its job starts and uploads the whole object directory, the `~/.mozbuild` bootstrap toolchain and sccache as an artifact; the next pass resumes at the same paths with the same Rust/Xcode/sccache versions and first verifies the tool paths recorded by configure. Builds set `MOZ_NOSPAM=1` (no terminal-notifier), and a build with no output 10 minutes after starting prints its processes, mach's Python and native stacks and the syspolicyd log, clears `~/.mozbuild/glean` and virtualenv locks and starts again in the same pass (up to 2 retries); only then does it fail with status 70, and such a job does not save the dependency cache. | `.github/workflows/build-gecko.yml`, `tools/development/build-gecko-pass.sh` (`a101aa5a`, `5125b199`, `3b92b753`, `6f968111`) |

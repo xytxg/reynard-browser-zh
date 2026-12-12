@@ -17,7 +17,7 @@ protocol AddonCoordinatorDelegate: AnyObject {
     func presentAddonAlert(_ coordinator: AddonCoordinator, title: String?, message: String)
     func dismissAddonModal(_ coordinator: AddonCoordinator, completion: (() -> Void)?) -> Bool
     @MainActor
-    func confirmAddonDownload(_ coordinator: AddonCoordinator, options: [String: Any?]) async -> DownloadStore.WebExtensionDownloadItem?
+    func confirmAddonDownload(_ coordinator: AddonCoordinator, options: [String: Any?]) async -> DownloadManager.WebExtensionDownloadItem?
     func restoreAddonTabInteraction(_ coordinator: AddonCoordinator)
 }
 
@@ -38,8 +38,7 @@ final class AddonCoordinator: NSObject, AddonEmbedderDelegate {
     // this, a failed load refreshes the chrome, which calls prepareMenuIcons()
     // and immediately schedules the same failing load again.
     private var failedIconKeys = Set<String>()
-    private var pendingAddonDownloadPaths = Set<String>()
-    private var pendingWebExtensionDownloadsByPath: [String: DownloadStore.WebExtensionDownloadItem] = [:]
+    private var pendingWebExtensionDownloadsByPath: [String: DownloadManager.WebExtensionDownloadItem] = [:]
     private let updateCoordinator = AddonUpdateCoordinator.shared
     
     init(
@@ -63,23 +62,59 @@ final class AddonCoordinator: NSObject, AddonEmbedderDelegate {
         delegate?.refreshAddonChrome(self)
     }
 
-    func canHandleExternalResponse(_ response: ExternalResponseInfo) -> Bool {
-        return shouldInterceptAMOInstall(response)
-            && DownloadFileSafety.capturedTemporaryFileURL(forPath: response.localFilePath) != nil
-    }
-    
-    @MainActor
-    func confirmExternalResponse(_ response: ExternalResponseInfo) async -> Bool {
-        guard canHandleExternalResponse(response) else {
+    func handleExternalResponse(_ response: WebResponse) -> Bool {
+        guard shouldInterceptAMOInstall(response),
+              let body = response.body else {
             return false
         }
-
-        guard let sourceURL = URL(string: response.url),
+        
+        let packageFileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).xpi", isDirectory: false)
+        Task { @MainActor [weak self] in
+            defer {
+                try? FileManager.default.removeItem(at: packageFileURL)
+            }
+            
+            guard let self,
+                  await self.confirmAddonInstall(from: response) else {
+                body.close()
+                return
+            }
+            
+            let maximumLength = Int(AddonPackageSafety.maximumPackageSize)
+            guard let data = await Task.detached(operation: { body.readData(maximumLength: maximumLength) }).value,
+                  (try? data.write(to: packageFileURL)) != nil else {
+                return
+            }
+            
+            do {
+                try AddonPackageSafety.validate(fileURL: packageFileURL)
+                _ = try await AddonRuntime.shared.install(
+                    url: packageFileURL.absoluteString,
+                    installMethod: .manager
+                )
+            } catch {
+                let presentation = AddonErrorPresenter.installErrorPresentation(
+                    for: error,
+                    addonName: nil
+                )
+                if !presentation.isUserCancelled {
+                    self.delegate?.presentAddonAlert(self, title: nil, message: presentation.alertMessage)
+                }
+            }
+        }
+        return true
+    }
+    
+    /// Pages on addons.mozilla.org can start a package download without a
+    /// user gesture, so the install source is confirmed before it is read.
+    @MainActor
+    private func confirmAddonInstall(from response: WebResponse) async -> Bool {
+        guard let sourceURL = URL(string: response.uri),
               let presenter = UIApplication.shared.topViewController() else {
             return false
         }
         let fileName = DownloadFileSafety.sanitizedFileName(
-            response.filename ?? sourceURL.lastPathComponent,
+            response.suggestedFileName ?? sourceURL.lastPathComponent,
             fallback: "extension.xpi"
         )
         let details = [
@@ -87,7 +122,16 @@ final class AddonCoordinator: NSObject, AddonEmbedderDelegate {
             String(format: NSLocalizedString("File: %@", comment: "Add-on package name"), fileName),
         ].joined(separator: "\n")
 
-        let confirmed: Bool = await withCheckedContinuation { continuation in
+        return await withCheckedContinuation { continuation in
+            // UIKit drops a present() on a busy presenter without calling
+            // back, which would leave this install and its stream pending.
+            guard presenter.presentedViewController == nil,
+                  !presenter.isBeingDismissed,
+                  !presenter.isBeingPresented,
+                  presenter.view.window != nil else {
+                continuation.resume(returning: false)
+                return
+            }
             let alert = UIAlertController(
                 title: NSLocalizedString("Install Add-on?", comment: "Add-on source confirmation"),
                 message: details,
@@ -101,54 +145,6 @@ final class AddonCoordinator: NSObject, AddonEmbedderDelegate {
             })
             presenter.present(alert, animated: true)
         }
-        if confirmed {
-            pendingAddonDownloadPaths.insert(response.localFilePath)
-        }
-        return confirmed
-    }
-    
-    func shouldContinueExternalResponse(localFilePath: String) -> Bool {
-        return pendingAddonDownloadPaths.contains(localFilePath)
-    }
-    
-    func completeExternalResponse(localFilePath: String, succeeded: Bool) -> Bool {
-        guard pendingAddonDownloadPaths.remove(localFilePath) != nil else {
-            return false
-        }
-        
-        guard let packageFileURL = DownloadFileSafety.capturedTemporaryFileURL(forPath: localFilePath) else {
-            return true
-        }
-        guard succeeded else {
-            try? FileManager.default.removeItem(at: packageFileURL)
-            return true
-        }
-        
-        Task { @MainActor [weak self] in
-            defer {
-                try? FileManager.default.removeItem(at: packageFileURL)
-            }
-            
-            do {
-                try AddonPackageSafety.validate(fileURL: packageFileURL)
-                _ = try await AddonRuntime.shared.install(
-                    url: packageFileURL.absoluteString,
-                    installMethod: .manager
-                )
-            } catch {
-                guard let self else {
-                    return
-                }
-                let presentation = AddonErrorPresenter.installErrorPresentation(
-                    for: error,
-                    addonName: nil
-                )
-                if !presentation.isUserCancelled {
-                    self.delegate?.presentAddonAlert(self, title: nil, message: presentation.alertMessage)
-                }
-            }
-        }
-        return true
     }
     
     // MARK: - Tab State
@@ -373,7 +369,7 @@ final class AddonCoordinator: NSObject, AddonEmbedderDelegate {
             fileSize = 0
         }
         
-        DownloadStore.shared.completeCapturedDownload(
+        DownloadManager.shared.completeCapturedDownload(
             localFilePath: localFilePath,
             succeeded: succeeded
         )
@@ -471,8 +467,8 @@ final class AddonCoordinator: NSObject, AddonEmbedderDelegate {
         return pageActionsBySession[key]?[addon.id] ?? addon.pageAction
     }
     
-    private func shouldInterceptAMOInstall(_ response: ExternalResponseInfo) -> Bool {
-        guard let url = URL(string: response.url),
+    private func shouldInterceptAMOInstall(_ response: WebResponse) -> Bool {
+        guard let url = URL(string: response.uri),
               url.scheme?.lowercased() == "https",
               url.host?.lowercased() == "addons.mozilla.org",
               url.port == nil || url.port == 443 else {

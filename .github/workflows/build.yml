@@ -223,8 +223,8 @@ jobs:
         with:
           xcode-version: latest
 
-      # Same toolchain as the Gecko jobs, so idevice keeps building with the
-      # compilers it always used.
+      # Same toolchain as the Gecko jobs, so idevice and ZIPFoundation build
+      # with the compilers the shipping iOS 13 app uses.
       - name: Install build dependencies
         run: |
           set -euo pipefail
@@ -253,12 +253,6 @@ jobs:
           test -d "$gecko_dist/include/GeckoView"
           test -n "$(find "$default_theme" -type f -print -quit)"
 
-      - name: Initialize idevice submodule
-        run: |
-          set -euo pipefail
-          git submodule sync --recursive -- support/idevice
-          git submodule update --init --recursive support/idevice
-
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -268,18 +262,18 @@ jobs:
         id: rust_toolchain
         run: echo "hash=$(rustc -Vv | shasum -a 256 | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
+      # Exact key only: build-deps.sh pins the idevice revision, and its stamp
+      # file makes the script rebuild anything that does not match.
       - name: Restore idevice build cache
         uses: actions/cache@v4
         with:
           path: |
-            support/idevice/target
-            browser/Reynard/JIT/RPPairing/libidevice_ffi.a
-          key: buildcache-idevice-${{ steps.rust_toolchain.outputs.hash }}-${{ hashFiles('support/idevice/Cargo.lock', 'support/idevice/Cargo.toml', 'tools/development/build-idevice.sh') }}
-          restore-keys: |
-            buildcache-idevice-${{ steps.rust_toolchain.outputs.hash }}-
+            browser/Reynard/ThirdParty/idevice/libidevice_ffi.a
+            build/deps/idevice.stamp
+          key: buildcache-idevice-${{ steps.rust_toolchain.outputs.hash }}-${{ hashFiles('tools/development/build-deps.sh') }}
 
-      - name: Build idevice support library
-        run: ./tools/development/build-idevice.sh
+      - name: Build idevice and ZIPFoundation
+        run: ./tools/development/build-deps.sh
 
       - name: Stage Xcode 27 compatibility inputs
         if: ${{ matrix.variant == 'standard' && inputs.stage_ios27_input }}
@@ -297,7 +291,7 @@ jobs:
             "engine/firefox/toolkit/mozapps/extensions/default-theme/" \
             "$compat_input/firefox/toolkit/mozapps/extensions/default-theme/"
           test -n "$(find "$compat_input/firefox/toolkit/mozapps/extensions/default-theme" -type f -print -quit)"
-          install -m 0644 browser/Reynard/JIT/RPPairing/libidevice_ffi.a \
+          install -m 0644 browser/Reynard/ThirdParty/idevice/libidevice_ffi.a \
             "$compat_input/libidevice_ffi.a"
           test -s "$compat_input/gecko/bin/XUL"
           du -sh "$compat_input"

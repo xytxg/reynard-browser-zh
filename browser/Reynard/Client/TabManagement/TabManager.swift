@@ -157,6 +157,13 @@ final class TabManager: NSObject {
         return tabs(for: selectedTabMode)
     }
     
+    var tabsPlayingAudio: [Tab] {
+        // reynard-browser-zh: private mode may list regular tabs, but regular
+        // mode never shows private tabs' titles or icons.
+        let candidates = selectedTabMode == .private ? regularTabs + privateTabs : regularTabs
+        return candidates.filter { $0.state.isPlayingAudio }
+    }
+    
     var openerTab: Tab? {
         guard let tab = selectedTab,
               !tab.isPrivate,
@@ -186,6 +193,7 @@ final class TabManager: NSObject {
     private let systemMediaSession = SystemMediaSession.shared
     private let networkMonitor = NWPathMonitor()
     private var selectionCounter = 0
+    private let minimumActiveTabCount = 3
     
     private var windowID: UUID?
     
@@ -262,7 +270,7 @@ final class TabManager: NSObject {
         return regularTabs.first { $0.session === session } ?? privateTabs.first { $0.session === session }
     }
     
-    private func tab(withID tabID: UUID) -> Tab? {
+    func tab(withID tabID: UUID) -> Tab? {
         return regularTabs.first { $0.id == tabID } ?? privateTabs.first { $0.id == tabID }
     }
     
@@ -993,21 +1001,12 @@ final class TabManager: NSObject {
     }
     
     func handleSessionTermination(_ session: GeckoSession, recoverAutomatically: Bool) {
-        DownloadStore.shared.failCapturedDownloads(for: session)
-        sessionManager.clearExternalResponseRetention(for: session)
-        
         guard let tab = tab(for: session) else {
             return
         }
         
         let didTerminateSelectedTab = selectedTab?.session === session
-        if let sessionState = session.currentSessionState {
-            tab.state.tabSessionState = sessionState
-        }
-        
-        sessionManager.close(session)
-        prepareRestoration(for: tab)
-        tab.state.loadingState = .idle
+        suspend(tab)
         
         if !recoverAutomatically {
             tab.state.loadError = WebRequestError(kind: .contentCrashed, uri: tab.displayedURL)
@@ -1027,6 +1026,45 @@ final class TabManager: NSObject {
         } else {
             delegate?.tabManagerDidTerminateSelectedTab(self)
         }
+    }
+    
+    // MARK: - Session Suspension
+    
+    func suspendInactiveTabs() {
+        var suspendedTabs = Array((regularTabs + privateTabs)
+            .filter { $0 !== selectedTab && $0.session.isOpen() }
+            .sorted { $0.state.selectionOrder > $1.state.selectionOrder }
+            .dropFirst(minimumActiveTabCount))
+        // Closing every private session ends the private context, which
+        // signs the user out of private sites; keep the most recent one open.
+        if !privateTabs.contains(where: { tab in
+            tab.session.isOpen() && !suspendedTabs.contains(where: { $0 === tab })
+        }),
+           let keptPrivateTab = privateTabs
+            .filter({ $0.session.isOpen() })
+            .max(by: { $0.state.selectionOrder < $1.state.selectionOrder }) {
+            suspendedTabs.removeAll { $0 === keptPrivateTab }
+        }
+        
+        guard !suspendedTabs.isEmpty else {
+            return
+        }
+        
+        for tab in suspendedTabs {
+            suspend(tab)
+            notifyUpdate(for: tab, reason: .loading)
+        }
+        persistState()
+    }
+    
+    private func suspend(_ tab: Tab) {
+        if let sessionState = tab.session.currentSessionState {
+            tab.state.tabSessionState = sessionState
+        }
+        
+        sessionManager.close(tab.session)
+        prepareRestoration(for: tab)
+        tab.state.loadingState = .idle
     }
     
     // MARK: - Browsing
@@ -1252,9 +1290,8 @@ final class TabManager: NSObject {
     }
     
     func muteOtherPlayingTabs(excluding tabID: UUID) {
-        for tab in tabs(for: selectedTabMode) where tab.id != tabID {
-            guard tab.state.isPlayingAudio,
-                  !tab.isMuted else {
+        for tab in tabsPlayingAudio where tab.id != tabID {
+            guard !tab.isMuted else {
                 continue
             }
             

@@ -13,7 +13,7 @@ struct ImagePreviewLoader {
     private static let maximumDataURLLength = 28 * 1024 * 1024
     private static let maximumPreviewPixelSize = 2048
 
-    static func image(from url: URL, in session: GeckoSession) async -> UIImage? {
+    static func image(from url: URL, in tab: Tab) async -> UIImage? {
         if url.isFileURL {
             guard let values = try? url.resourceValues(
                 forKeys: [.isRegularFileKey, .fileSizeKey]
@@ -32,16 +32,21 @@ struct ImagePreviewLoader {
             return imageFromDataURL(url.absoluteString)
         }
 
-        // Gecko performs the request with the page's principal, so
-        // same-origin blob: images can be fetched as well.
-        guard URLUtils.isWebURL(url) || url.scheme?.lowercased() == "blob",
-              let data = try? await session.fetchImageData(from: url),
-              data.count <= maximumSourceDataSize else {
+        guard URLUtils.isWebURL(url) || url.scheme?.lowercased() == "blob" else {
             return nil
         }
 
+        let limit = maximumSourceDataSize
+        var request = WebRequest(uri: url.absoluteString)
+        request.referrer = tab.url
+        let flags: GeckoFetchFlags = tab.isPrivate ? .private : []
+        guard let body = try? await GeckoWebExecutor.fetch(request, flags: flags).body,
+              let data = await Task.detached(operation: { body.readData(maximumLength: limit) }).value else {
+            return nil
+        }
         return decodedPreview(from: data)
     }
+
 
     private static func imageFromDataURL(_ value: String) -> UIImage? {
         guard value.utf8.count <= maximumDataURLLength,
