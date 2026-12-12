@@ -393,7 +393,6 @@ final class TabManager: NSObject {
             snapshot.privateTabs.map { makeRestoredTab(from: $0, isPrivate: true) },
             selectedTabID: snapshot.selectedPrivateTabID
         )
-        (regularTabs + privateTabs).forEach(decodeRestoredThumbnail)
         
         selectedTabMode = snapshot.selectedTabMode
         
@@ -406,9 +405,12 @@ final class TabManager: NSObject {
         
         if Prefs.HomepageSettings.openingScreen == .lastTab,
            sessionManager.isForeground {
+            selectedTab.thumbnail = store.thumbnail(for: selectedTab.id)
             restoreTabIfNeeded(selectedTab)
             sessionManager.open(selectedTab.session)
         }
+        
+        (regularTabs + privateTabs).forEach(loadRestoredThumbnail)
         
         delegate?.tabManagerDidChangeTabs(self)
         
@@ -416,26 +418,22 @@ final class TabManager: NSObject {
         return true
     }
     
-    private func decodeRestoredThumbnail(of tab: Tab) {
-        guard let thumbnail = tab.thumbnail else {
+    private func loadRestoredThumbnail(of tab: Tab) {
+        guard tab.thumbnail == nil else {
             return
         }
         
-        TabThumbnailController.renderingQueue.async {
-            let decodedThumbnail: UIImage
-            if #available(iOS 15.0, *) {
-                decodedThumbnail = thumbnail.preparingForDisplay() ?? thumbnail
-            } else {
-                decodedThumbnail = UIGraphicsImageRenderer(size: thumbnail.size, format: thumbnail.imageRendererFormat).image { _ in
-                    thumbnail.draw(at: .zero)
-                }
+        store.loadThumbnail(for: tab.id) { [weak self, weak tab] thumbnail in
+            guard let self,
+                  let tab,
+                  let thumbnail,
+                  tab.thumbnail == nil,
+                  self.index(of: tab) != nil else {
+                return
             }
             
-            DispatchQueue.main.async {
-                if tab.thumbnail === thumbnail {
-                    tab.thumbnail = decodedThumbnail
-                }
-            }
+            tab.thumbnail = thumbnail
+            self.notifyUpdate(for: tab, reason: .thumbnail)
         }
     }
     
@@ -456,7 +454,6 @@ final class TabManager: NSObject {
             url: snapshot.url,
             createdAt: snapshot.createdAt,
             favicon: faviconStore.cachedFavicon(for: snapshot.url),
-            thumbnail: snapshot.thumbnail,
             isMuted: snapshot.isMuted,
             isPrivate: isPrivate
         )
@@ -1304,7 +1301,16 @@ final class TabManager: NSObject {
         }
         
         tab.thumbnail = image
-        store.persistThumbnail(image, for: tab.id, isPrivate: tab.isPrivate)
+        store.persistThumbnail(image, for: tab.id, isPrivate: tab.isPrivate) { [weak self, weak tab] storedThumbnail in
+            guard let self,
+                  let tab,
+                  tab.thumbnail === image else {
+                return
+            }
+            
+            tab.thumbnail = storedThumbnail
+            self.notifyUpdate(for: tab, reason: .thumbnail)
+        }
         notifyUpdate(for: tab, reason: .thumbnail)
     }
     
