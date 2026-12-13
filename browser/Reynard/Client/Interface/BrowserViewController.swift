@@ -809,7 +809,7 @@ final class BrowserViewController: UIViewController {
             mode: browserLayout.chromeMode,
             presentation: isShowingFullscreenMedia
             ? .fullscreenMedia
-            : (tabOverview.isPresented ? .tabOverview : .browsing),
+            : (tabOverview.coversBrowserChrome ? .tabOverview : .browsing),
             search: searchState,
             topInset: browserTopInset(),
             interfaceIdiom: browserLayout.interfaceIdiom,

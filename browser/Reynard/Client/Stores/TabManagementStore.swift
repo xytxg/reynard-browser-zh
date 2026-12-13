@@ -319,10 +319,13 @@ final class TabManagementStore {
                 url: $0.url,
                 createdAt: $0.createdAt,
                 openerTabID: $0.state.openerTabID,
-                tabSessionState: $0.state.tabSessionState?.serializedString(),
+                tabSessionState: nil,
                 isMuted: $0.isMuted
             )
         }
+        // Copy the session states on the caller's thread and serialize them on
+        // the store queue, so tab switches do not pay for the JSON encoding.
+        let regularSessionStates = regularTabs.map { tab in tab.state.tabSessionState.map { GeckoSessionState(copying: $0) } }
         
         stateQueue.async {
             let generation = (self.persistGenerations[windowID] ?? 0) + 1
@@ -334,6 +337,17 @@ final class TabManagementStore {
                     return
                 }
                 self.pendingPersistWorkItems[windowID] = nil
+                let persistedRegularTabs = zip(persistedRegularTabs, regularSessionStates).map { tab, sessionState in
+                    PersistedTab(
+                        id: tab.id,
+                        title: tab.title,
+                        url: tab.url,
+                        createdAt: tab.createdAt,
+                        openerTabID: tab.openerTabID,
+                        tabSessionState: sessionState?.serializedString(),
+                        isMuted: tab.isMuted
+                    )
+                }
                 self.persistWindowTabsLocked(
                     persistedRegularTabs,
                     windowID: windowID,
