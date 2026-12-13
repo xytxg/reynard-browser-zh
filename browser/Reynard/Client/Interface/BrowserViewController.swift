@@ -1177,9 +1177,10 @@ final class BrowserViewController: UIViewController {
             contentView.setHistoryNavigation(
                 canGoBack: false,
                 canGoForward: false,
+                returnsToOpenerOnBack: false,
                 backPreviewImage: nil,
                 forwardPreviewImage: nil,
-                isSwipeEnabled: false
+                isNavigationGestureEnabled: false
             )
             return
         }
@@ -1194,9 +1195,10 @@ final class BrowserViewController: UIViewController {
         contentView.setHistoryNavigation(
             canGoBack: tabManager.canGoBack,
             canGoForward: tab.state.navigationState.canGoForward,
+            returnsToOpenerOnBack: !tab.state.navigationState.canGoBack && tabManager.openerTab != nil,
             backPreviewImage: tab.state.navigationState.canGoBack ? previewImages.backImage : nil,
             forwardPreviewImage: previewImages.forwardImage,
-            isSwipeEnabled: true
+            isNavigationGestureEnabled: true
         )
     }
     
