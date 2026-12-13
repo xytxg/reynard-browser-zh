@@ -138,9 +138,10 @@ final class TabManagementStore {
             createSchemaLocked()
             ensureStateRowLocked()
             purgePersistedPrivateTabsLocked()
-            pruneThumbCacheLocked(
-                validTabIDs: fetchTabIDsLocked().union(fetchRecentlyClosedTabIDsLocked())
-            )
+            let validTabIDs = fetchTabIDsLocked().union(fetchRecentlyClosedTabIDsLocked())
+            thumbnailQueue.async {
+                self.pruneThumbCache(validTabIDs: validTabIDs)
+            }
         }
         // [reynard-browser-zh] Navigation history is no longer stored on disk.
         // Remove the per-tab URL/title lists written by earlier versions.
@@ -395,7 +396,10 @@ final class TabManagementStore {
                 _ = self.executeLocked("ROLLBACK TRANSACTION;")
                 return
             }
-            self.pruneThumbCacheLocked(validTabIDs: Set(self.fetchRecentlyClosedTabIDsLocked()))
+            let validTabIDs = Set(self.fetchRecentlyClosedTabIDsLocked())
+            self.thumbnailQueue.async {
+                self.pruneThumbCache(validTabIDs: validTabIDs)
+            }
             
             DispatchQueue.main.async {
                 NavigationHistoryStore.shared.invalidateThumbnails()
