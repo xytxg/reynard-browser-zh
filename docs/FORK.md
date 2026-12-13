@@ -33,24 +33,24 @@
 | 字段 | 值 |
 | --- | --- |
 | 上游仓库 | `https://github.com/minh-ton/reynard-browser` |
-| 已合并到的上游提交 | `50af2523215d5275d0af1b85bd72bf1c962f23d4`（Reynard 0.24.3） |
-| 上一次基线 | `337bc70141cbe52f2a6d57ff50f051f12041a53e`（v0.23.3-zh.1；中间的 `a48d085e` 同步分支未单独发布） |
+| 已合并到的上游提交 | `27412b3a9ddc6fae0ae6e7f784f96ef00d15e43a`（Reynard 0.25.0 之后的 `main`；0.25.0 标签为 `1b0bde3f`） |
+| 上一次基线 | `50af2523215d5275d0af1b85bd72bf1c962f23d4`（Reynard 0.24.3，v0.24.3-zh.1） |
 | Gecko | `FIREFOX_162_0_RELEASE`，固定提交 `e1faf9f52600559fe0ac1366c4f05c58cf746cd7` |
-| 合并日期 | 2026-12-11（同步分支 `sync/upstream-0.24.3`） |
-| 方式 | `6114ed61..25aa6da1`、`25aa6da1..55919a66`、`55919a66..860bb6f4`、`860bb6f4..6e84bfca`、`6e84bfca..e5276402`、`e5276402..072dc3a5`、`072dc3a5..8ded3486`、`8ded3486..bade4045`、`bade4045..fde6cbfe`、`fde6cbfe..337bc701`、`337bc701..a48d085e`、`a48d085e..50af2523` 十二段 `git format-patch` + `git am -3` |
+| 合并日期 | 2026-12-13（同步分支 `sync/upstream-0.25.0`） |
+| 方式 | `6114ed61..25aa6da1`、`25aa6da1..55919a66`、`55919a66..860bb6f4`、`860bb6f4..6e84bfca`、`6e84bfca..e5276402`、`e5276402..072dc3a5`、`072dc3a5..8ded3486`、`8ded3486..bade4045`、`bade4045..fde6cbfe`、`fde6cbfe..337bc701`、`337bc701..a48d085e`、`a48d085e..50af2523`、`50af2523..27412b3a` 十三段 `git format-patch` + `git am -3` |
 
 各版本的同步内容见 [`CHANGELOG.md`](../CHANGELOG.md)。
 
 ### 2. 汉化
 
 当 iOS 首选语言为简体中文时自动使用中文，英文资源保留。数字由
-`node tools/tests/validate-localizations.js` 输出，并与上游同一基线（`50af2523`）的同名字符串表逐键比对得出
-（统计时本仓库为同步分支 `sync/upstream-0.24.3`；上游表中值为空的 `zh-Hans` 按“缺少中文”计）。校验脚本会检查每个键都有 `zh-Hans` 译文、占位符一致，
+`node tools/tests/validate-localizations.js` 输出，并与上游同一基线（`27412b3a`）的同名字符串表逐键比对得出
+（统计时本仓库为同步分支 `sync/upstream-0.25.0`；上游表中值为空的 `zh-Hans` 按“缺少中文”计）。校验脚本会检查每个键都有 `zh-Hans` 译文、占位符一致，
 以及源码中 `NSLocalizedString` 的键都已收录。
 
 | 范围 | 文件 | 条数 | 其中来自本分支 |
 | --- | --- | --- | --- |
-| 应用界面 | `browser/Reynard/Resources/Localizable.xcstrings` | 599（全部有中文） | 新增中文 171 条（48 条为上游目录中没有的键，123 条为上游缺少中文的键，其中 9 条是本次同步的下载提示、网页通知与网站权限文字），并修订上游中文 15 条；其余 413 条沿用上游中文 |
+| 应用界面 | `browser/Reynard/Resources/Localizable.xcstrings` | 599（全部有中文） | 48 条为上游目录中没有的键；62 条与上游中文不同（上游 0.25.0 为此前缺少中文的 114 个键补上译文，其中 47 条与本分支已有译文不同，本分支保留原译文；另有 15 条为本分支修订的上游中文）；其余 489 条与上游中文一致（含上游 0.25.0 补上、与本分支原译文相同的 67 条） |
 | 附加组件 | `browser/Reynard/Client/Interface/Addons/AddonLocalizable.xcstrings` | 72 | 0（上游自带中文，本分支只做校验） |
 | 设置 | `browser/Reynard/Client/Interface/Library/Settings/SettingsLocalizable.xcstrings` | 50 | 9（均为上游目录中没有的键） |
 | 网页错误页 | `browser/Reynard/Client/Interface/ContentView/WebContentErrorLocalizable.xcstrings` | 69 | 0（上游 `6c8ca44d`，即本仓库 `de6f0ef1`，随错误页一同带来 Firefox 中文译文；本分支在 `e769b573` 中把该表纳入校验） |
@@ -125,6 +125,10 @@
     私密标签页与非 HTTPS 页面不交给系统 SSO，回跳地址只接受 http(s)、以响应页面身份加载并转义，私有符号缺失时回退；
     拖入文件清理文件名并限制在暂存目录，单个 2 GiB、每次 32 项，启动时删除暂存；普通模式不列出播放中的私密标签页。
     文件：`mobile.js.patch`、`UIKitAlerts.mm.patch`、`AppSSOSupport.mm.patch`、`GeckoDragDropSupport.mm.patch`、`WebNotificationController.swift`、`AppDelegate.swift`、`TabManager.swift`。
+19. 标签页缩略图与手势（上游 0.25.0 之后）：上游把缩略图改为 ASTC 压缩、专用文件队列写入；私密标签页的缩略图仍只在内存中，写入时删除同名旧文件，不回读磁盘；
+    标签快照改为在存储队列上序列化会话状态，仍只写普通标签页并保留 0.4 秒合并写入；新的地址栏滑动与网页前进/后退手势只在当前模式的标签页之间切换，历史快照只在内存中。
+    地址栏滑动使用的私有函数 `_UIUpdateRequestActivate`/`_UIUpdateRequestDeactivate` 改为弱链接，并在调用前确认符号存在，避免 iOS 13/14 启动失败。
+    文件：`TabManagementStore.swift`、`TabManager.swift`、`UIKit+Private.h`、`AddressBarGestures.swift`；提交：`84fb4295`、`834c40b5`（合并时）、`eedf183d`。
 
 所有上述约束由 `tools/tests/validate-project-safety.js` 做静态断言，PR 与 `main` 推送时运行。
 
@@ -132,7 +136,7 @@
 
 | 方面 | 本分支的做法 | 文件 / 提交 |
 | --- | --- | --- |
-| iOS 13 兼容 | 发布包最低系统 iOS 13.0。额外的运行时可用性补丁：`NativeLayerCA.mm` 的 iOS 14/15 接口加 `@available` 保护；Firefox 156 起使用的 iOS 14 HDR 色彩空间常量加保护；Gecko 链接时显式加入 `libclang_rt.ios.a`，使可用性检查在新 SDK 下正常工作；私有类 `_UIContextMenuStyle` 改为弱链接（`API_AVAILABLE(ios(14.0))`）。 | `patches/zz-compat/iOS13RuntimeAvailability.patch`（`46a3d127`、`44387bc9`、`e967e530`）；`tools/development/build-gecko.sh`（`0fca4e07`）；`browser/Reynard/Bridging/UIKit+Private.h`（`980335dc`） |
+| iOS 13 兼容 | 发布包最低系统 iOS 13.0。额外的运行时可用性补丁：`NativeLayerCA.mm` 的 iOS 14/15 接口加 `@available` 保护；Firefox 156 起使用的 iOS 14 HDR 色彩空间常量加保护；Gecko 链接时显式加入 `libclang_rt.ios.a`，使可用性检查在新 SDK 下正常工作；私有类 `_UIContextMenuStyle` 改为弱链接（`API_AVAILABLE(ios(14.0))`）；私有函数 `_UIUpdateRequestActivate`/`_UIUpdateRequestDeactivate` 弱链接并在调用前检查。 | `patches/zz-compat/iOS13RuntimeAvailability.patch`（`46a3d127`、`44387bc9`、`e967e530`）；`tools/development/build-gecko.sh`（`0fca4e07`）；`browser/Reynard/Bridging/UIKit+Private.h`（`980335dc`、`eedf183d`） |
 | iOS 27 SDK 检查 | 上游自 `40bb028a` 起改用 Xcode 27.2 构建并关闭部署目标检查；本分支发布包仍用 Xcode 26 构建、保持 iOS 13 目标，另用 Xcode 27 单独编译（含重新构建 ZIPFoundation，因为 `.swiftmodule` 只能被同版本编译器加载）并检查 iOS 27 SDK 加载命令；打包时把无扩展名的 `XUL` 规范化为 `XUL.dylib`。上游同期改写的分段构建工作流未采用，本分支沿用自己的分段续编（见下文）。 | `06d0c4ed`、`74e4a986`；`tools/release/create-unsigned-ipa.sh`、`tools/release/verify-unsigned-ipa.py` |
 | AppleVT（VideoToolbox） | 把 iOS 17 解码器键与 iOS 17.4 编码器键的引用放进对应的运行时可用性分支，不再在 iOS 13 上引用。 | `patches/dom/media/platforms/apple/AppleVTDecoder.cpp.patch`、`AppleVTEncoder.cpp.patch`（`bba67053`） |
 | JIT 开发者磁盘映像（DDI） | 上游从 `github.com/doronz88/DeveloperDiskImage/raw/refs/heads/main` 下载且不校验哈希；本分支固定到 `doronz88/DeveloperDiskImage` 修订 `6eae353ae694bda1c421d4a3eee5459ae59c99a1`，只允许 `raw.githubusercontent.com`，Cryptex（iOS 26.4+，5 个文件）与 Personalized（iOS 26.4 以下，3 个文件）均校验大小与 SHA-256，失败即清理。 | `browser/Reynard/JIT/RPPairing/DDIManager.swift`（`e967e530`、`23abe1c2`、`3b69b2eb`） |
@@ -186,11 +190,11 @@ The current baseline is recorded in [`.github/upstream-sync.json`](../.github/up
 | Field | Value |
 | --- | --- |
 | Upstream repository | `https://github.com/minh-ton/reynard-browser` |
-| Upstream commit merged up to | `50af2523215d5275d0af1b85bd72bf1c962f23d4` (Reynard 0.24.3) |
-| Previous baseline | `337bc70141cbe52f2a6d57ff50f051f12041a53e` (v0.23.3-zh.1; the intermediate `a48d085e` sync branch was not released separately) |
+| Upstream commit merged up to | `27412b3a9ddc6fae0ae6e7f784f96ef00d15e43a` (`main` after Reynard 0.25.0; the 0.25.0 tag is `1b0bde3f`) |
+| Previous baseline | `50af2523215d5275d0af1b85bd72bf1c962f23d4` (Reynard 0.24.3, v0.24.3-zh.1) |
 | Gecko | `FIREFOX_162_0_RELEASE`, pinned commit `e1faf9f52600559fe0ac1366c4f05c58cf746cd7` |
-| Integration date | 2026-12-11 (sync branch `sync/upstream-0.24.3`) |
-| Method | `git format-patch` + `git am -3` in twelve ranges: `6114ed61..25aa6da1`, `25aa6da1..55919a66`, `55919a66..860bb6f4`, `860bb6f4..6e84bfca`, `6e84bfca..e5276402`, `e5276402..072dc3a5`, `072dc3a5..8ded3486`, `8ded3486..bade4045`, `bade4045..fde6cbfe`, `fde6cbfe..337bc701`, `337bc701..a48d085e`, `a48d085e..50af2523` |
+| Integration date | 2026-12-13 (sync branch `sync/upstream-0.25.0`) |
+| Method | `git format-patch` + `git am -3` in thirteen ranges: `6114ed61..25aa6da1`, `25aa6da1..55919a66`, `55919a66..860bb6f4`, `860bb6f4..6e84bfca`, `6e84bfca..e5276402`, `e5276402..072dc3a5`, `072dc3a5..8ded3486`, `8ded3486..bade4045`, `bade4045..fde6cbfe`, `fde6cbfe..337bc701`, `337bc701..a48d085e`, `a48d085e..50af2523`, `50af2523..27412b3a` |
 
 What each sync brought in is listed in [`CHANGELOG.md`](../CHANGELOG.md) (in Chinese).
 
@@ -198,12 +202,12 @@ What each sync brought in is listed in [`CHANGELOG.md`](../CHANGELOG.md) (in Chi
 
 The app switches to Simplified Chinese when it is the preferred iOS language; English resources are kept. The numbers
 come from `node tools/tests/validate-localizations.js` and from a key-by-key comparison with the same string tables at the
-upstream baseline (`50af2523`), counted on this repository's sync branch `sync/upstream-0.24.3` (an empty upstream `zh-Hans` value counts as missing). The script checks that every key has a
+upstream baseline (`27412b3a`), counted on this repository's sync branch `sync/upstream-0.25.0` (an empty upstream `zh-Hans` value counts as missing). The script checks that every key has a
 `zh-Hans` value with matching placeholders and that every `NSLocalizedString` key used in the source is in a table.
 
 | Scope | File | Entries | Contributed by this fork |
 | --- | --- | --- | --- |
-| App UI | `browser/Reynard/Resources/Localizable.xcstrings` | 599 (all translated) | 171 new Chinese entries (48 keys not in the upstream table, 123 upstream keys without Chinese, 9 of them this sync's download, web notification and site permission strings) and 15 revised upstream translations; the other 413 use upstream's Chinese |
+| App UI | `browser/Reynard/Resources/Localizable.xcstrings` | 599 (all translated) | 48 keys not in the upstream table; 62 entries differ from upstream's Chinese (upstream 0.25.0 filled 114 keys that had no Chinese; 47 of those differ from the fork's existing translation, which the fork keeps; the other 15 are fork revisions of upstream Chinese); the other 489 match upstream's Chinese (including 67 that upstream 0.25.0 filled with the same text as the fork) |
 | Add-ons | `browser/Reynard/Client/Interface/Addons/AddonLocalizable.xcstrings` | 72 | 0 (upstream ships Chinese; the fork only validates it) |
 | Settings | `browser/Reynard/Client/Interface/Library/Settings/SettingsLocalizable.xcstrings` | 50 | 9 (all keys not in the upstream table) |
 | Web error pages | `browser/Reynard/Client/Interface/ContentView/WebContentErrorLocalizable.xcstrings` | 69 | 0 (upstream `6c8ca44d`, `de6f0ef1` in this repository, brought Firefox's Chinese with the error pages; the fork added the table to validation in `e769b573`) |
@@ -303,6 +307,13 @@ Changes this fork adds on top of upstream (paths are relative to the repository 
     directory, with 2 GiB per file and 32 items per drop, and staged files are removed at launch. Regular mode does not list
     private tabs that play audio. Files: `mobile.js.patch`, `UIKitAlerts.mm.patch`, `AppSSOSupport.mm.patch`,
     `GeckoDragDropSupport.mm.patch`, `WebNotificationController.swift`, `AppDelegate.swift`, `TabManager.swift`.
+19. Tab thumbnails and gestures (upstream after 0.25.0): upstream now stores thumbnails ASTC-compressed on a dedicated file
+    queue; private-tab thumbnails still stay in memory only (an existing file with the same name is deleted, nothing is read
+    back from disk). Tab snapshots now serialize session state on the store queue, still write regular tabs only and keep the
+    0.4 s coalescing. The new address-bar swipe and page back/forward gestures only switch within the current tab mode, and
+    history snapshots stay in memory. The private `_UIUpdateRequestActivate`/`_UIUpdateRequestDeactivate` functions used by the
+    address-bar swipe are weak-linked and checked before use, so iOS 13/14 can still launch. Files: `TabManagementStore.swift`,
+    `TabManager.swift`, `UIKit+Private.h`, `AddressBarGestures.swift`; commits `84fb4295`, `834c40b5` (during the merge), `eedf183d`.
 
 These constraints are asserted statically by `tools/tests/validate-project-safety.js`, which runs on pull requests and
 pushes to `main`.
@@ -311,7 +322,7 @@ pushes to `main`.
 
 | Area | What this fork does | Files / commits |
 | --- | --- | --- |
-| iOS 13 compatibility | Shipping packages target iOS 13.0. Extra runtime-availability patches: `@available` guards for iOS 14/15 APIs in `NativeLayerCA.mm`; a guard for the iOS 14 HDR color-space constants used since Firefox 156; `libclang_rt.ios.a` linked explicitly into Gecko so availability checks work with newer SDKs; the private `_UIContextMenuStyle` class weak-linked (`API_AVAILABLE(ios(14.0))`). | `patches/zz-compat/iOS13RuntimeAvailability.patch` (`46a3d127`, `44387bc9`, `e967e530`); `tools/development/build-gecko.sh` (`0fca4e07`); `browser/Reynard/Bridging/UIKit+Private.h` (`980335dc`) |
+| iOS 13 compatibility | Shipping packages target iOS 13.0. Extra runtime-availability patches: `@available` guards for iOS 14/15 APIs in `NativeLayerCA.mm`; a guard for the iOS 14 HDR color-space constants used since Firefox 156; `libclang_rt.ios.a` linked explicitly into Gecko so availability checks work with newer SDKs; the private `_UIContextMenuStyle` class weak-linked (`API_AVAILABLE(ios(14.0))`); the private `_UIUpdateRequestActivate`/`_UIUpdateRequestDeactivate` functions weak-linked and checked before use. | `patches/zz-compat/iOS13RuntimeAvailability.patch` (`46a3d127`, `44387bc9`, `e967e530`); `tools/development/build-gecko.sh` (`0fca4e07`); `browser/Reynard/Bridging/UIKit+Private.h` (`980335dc`, `eedf183d`) |
 | iOS 27 SDK checks | Upstream builds with Xcode 27.2 since `40bb028a` and turns off the deployment-target diagnostic; this fork still builds packages with Xcode 26 at the iOS 13 target, and a separate Xcode 27 build (which rebuilds ZIPFoundation, since a `.swiftmodule` only loads in the compiler that made it) checks the iOS 27 SDK load commands; packaging renames the extensionless `XUL` to `XUL.dylib`. Upstream's rewritten staged build workflow is not adopted; the fork keeps its own resumable passes (below). | `06d0c4ed`, `74e4a986`; `tools/release/create-unsigned-ipa.sh`, `tools/release/verify-unsigned-ipa.py` |
 | AppleVT (VideoToolbox) | References to the iOS 17 decoder key and iOS 17.4 encoder keys are moved inside their runtime-availability branches, so iOS 13 never touches them. | `patches/dom/media/platforms/apple/AppleVTDecoder.cpp.patch`, `AppleVTEncoder.cpp.patch` (`bba67053`) |
 | JIT Developer Disk Image (DDI) | Upstream downloads from `github.com/doronz88/DeveloperDiskImage/raw/refs/heads/main` without hash checks; this fork pins `doronz88/DeveloperDiskImage` at revision `6eae353ae694bda1c421d4a3eee5459ae59c99a1`, allows only `raw.githubusercontent.com`, and verifies size and SHA-256 of both the Cryptex set (iOS 26.4+, 5 files) and the Personalized set (below iOS 26.4, 3 files), deleting them on failure. | `browser/Reynard/JIT/RPPairing/DDIManager.swift` (`e967e530`, `23abe1c2`, `3b69b2eb`) |

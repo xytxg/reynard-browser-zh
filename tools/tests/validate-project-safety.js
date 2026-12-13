@@ -577,6 +577,21 @@ requireText(
   "API_AVAILABLE(ios(14.0))\n@interface _UIContextMenuStyle",
   "the private _UIContextMenuStyle class is a hard launch dependency on iOS 13"
 );
+{
+  const uikitPrivate = read("browser/Reynard/Bridging/UIKit+Private.h");
+  for (const name of ["_UIUpdateRequestActivate", "_UIUpdateRequestDeactivate"]) {
+    const declaration = uikitPrivate.match(new RegExp(`extern void ${name}\\([^;]*;`))?.[0] ?? "";
+    if (!declaration.includes("weak_import")) {
+      throw new Error(`${name} is a hard launch dependency on iOS 13/14`);
+    }
+  }
+  const addressBarGestures = read("browser/Reynard/Client/Interface/Chrome/AddressBar/AddressBarGestures.swift");
+  requireText(
+    addressBarGestures,
+    'dlsym(defaultHandle, "_UIUpdateRequestActivate") != nil',
+    "the weakly linked _UIUpdateRequest functions are called without checking they exist"
+  );
+}
 const contextMenuCoordinator = read("browser/Reynard/Client/Interface/ContextMenu/ContextMenuCoordinator.swift");
 requireText(
   contextMenuCoordinator,
