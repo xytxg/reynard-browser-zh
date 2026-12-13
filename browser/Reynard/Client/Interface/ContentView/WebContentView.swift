@@ -20,6 +20,7 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         static let returnAnimationDuration: TimeInterval = 0.45
         static let returnSpringDamping: CGFloat = 0.9
         static let scrollToTopTriggerOffset: CGFloat = 1
+        static let restorationThumbnailFadeDuration: TimeInterval = 0.2
     }
     
     enum VisibilityState: Equatable {
@@ -37,19 +38,17 @@ final class WebContentView: UIView, UIScrollViewDelegate {
     private var pageBackgroundTopConstraint: NSLayoutConstraint?
     private var pageBackgroundBottomConstraint: NSLayoutConstraint?
     
-    private let contentContainerView = UIView()
+    let contentContainerView = UIView()
     private let webView = GeckoView()
     private let pageBackgroundView = UIView()
+    private let restorationThumbnailView = UIImageView()
+    private var restorationThumbnailHeightConstraint: NSLayoutConstraint?
     private let errorView = WebContentErrorView()
     private let scrollToTopTriggerView = UIScrollView() // For scrolling up when tap the iOS status bar
     private let refreshIndicatorContainer = UIView()
     private let refreshIndicator = UIActivityIndicatorView(style: .large)
     
-    var historySwipeDirectionsProvider: (() -> GeckoEdgeSwipeDirections)?
-    var onHistorySwipeDidStart: ((GeckoEdgeSwipeDirections) -> Void)?
-    var onHistorySwipeDidUpdate: ((CGFloat) -> Void)?
-    var onHistorySwipeDidComplete: ((GeckoEdgeSwipeDirections) -> Void)?
-    var onHistorySwipeDidEnd: (() -> Void)?
+    weak var navigationGestureController: NavigationGestureController?
     var onVerticalScroll: ((CGFloat, CGFloat) -> Void)?
     
     var keyCommandDelegate: GeckoViewKeyCommandDelegate? {
@@ -95,6 +94,7 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         webView.translatesAutoresizingMaskIntoConstraints = false
         pageBackgroundView.translatesAutoresizingMaskIntoConstraints = false
         errorView.translatesAutoresizingMaskIntoConstraints = false
+        restorationThumbnailView.translatesAutoresizingMaskIntoConstraints = false
         scrollToTopTriggerView.translatesAutoresizingMaskIntoConstraints = false
         refreshIndicatorContainer.translatesAutoresizingMaskIntoConstraints = false
         refreshIndicator.translatesAutoresizingMaskIntoConstraints = false
@@ -105,12 +105,15 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         pageBackgroundView.backgroundColor = .systemBackground
         updateRefreshIndicatorTint()
         errorView.isHidden = true
+        restorationThumbnailView.isHidden = true
+        restorationThumbnailView.isUserInteractionEnabled = true
         refreshIndicator.hidesWhenStopped = false
         refreshIndicatorContainer.addSubview(refreshIndicator)
         addSubview(contentContainerView)
         contentContainerView.addSubview(scrollToTopTriggerView)
         contentContainerView.addSubview(pageBackgroundView)
         contentContainerView.addSubview(webView)
+        contentContainerView.addSubview(restorationThumbnailView)
         contentContainerView.addSubview(refreshIndicatorContainer)
         contentContainerView.addSubview(errorView)
         resetRefreshIndicator()
@@ -142,6 +145,10 @@ final class WebContentView: UIView, UIScrollViewDelegate {
             webView.leadingAnchor.constraint(equalTo: leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: trailingAnchor),
             webView.bottomAnchor.constraint(equalTo: bottomAnchor),
+            
+            restorationThumbnailView.topAnchor.constraint(equalTo: contentContainerView.topAnchor),
+            restorationThumbnailView.leadingAnchor.constraint(equalTo: contentContainerView.leadingAnchor),
+            restorationThumbnailView.trailingAnchor.constraint(equalTo: contentContainerView.trailingAnchor),
             
             errorView.leadingAnchor.constraint(equalTo: leadingAnchor),
             errorView.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -200,6 +207,7 @@ final class WebContentView: UIView, UIScrollViewDelegate {
     
     func setTab(_ tab: Tab?, pageBackgroundColor: UIColor? = nil) {
         updateLoadError(for: tab)
+        updateRestorationThumbnail(for: tab, animated: false)
         pageBackgroundView.backgroundColor = pageBackgroundColor ?? .systemBackground
         updateRefreshIndicatorTint()
         
@@ -217,6 +225,41 @@ final class WebContentView: UIView, UIScrollViewDelegate {
     func setPageBackgroundColor(_ color: UIColor) {
         pageBackgroundView.backgroundColor = color
         updateRefreshIndicatorTint()
+    }
+    
+    func updateRestorationThumbnail(for tab: Tab?, animated: Bool) {
+        let image = tab?.state.restorationThumbnail
+        let fadesOut = image == nil && animated && !restorationThumbnailView.isHidden
+        restorationThumbnailView.layer.removeAllAnimations()
+        guard fadesOut else {
+            restorationThumbnailView.image = image
+            updateRestorationThumbnailHeight()
+            restorationThumbnailView.alpha = 1
+            restorationThumbnailView.isHidden = image == nil
+            return
+        }
+        
+        UIView.animate(withDuration: UX.restorationThumbnailFadeDuration, delay: 0, options: .curveEaseIn) {
+            self.restorationThumbnailView.alpha = 0
+        } completion: { finished in
+            guard finished else {
+                return
+            }
+            
+            self.restorationThumbnailView.image = nil
+            self.restorationThumbnailView.isHidden = true
+        }
+    }
+    
+    private func updateRestorationThumbnailHeight() {
+        restorationThumbnailHeightConstraint?.isActive = false
+        let imageSize = restorationThumbnailView.image?.size ?? .zero
+        let aspectRatio = imageSize.width > 0 ? imageSize.height / imageSize.width : 0
+        restorationThumbnailHeightConstraint = restorationThumbnailView.heightAnchor.constraint(
+            equalTo: restorationThumbnailView.widthAnchor,
+            multiplier: aspectRatio
+        )
+        restorationThumbnailHeightConstraint?.isActive = true
     }
     
     func resetScrollTracking() {
@@ -266,19 +309,46 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         return convert(thumbnailBounds, to: view)
     }
     
-    func makeThumbnail() -> UIImage? {
+    func makeThumbnail(completion: @escaping (UIImage?) -> Void) {
         layoutIfNeeded()
         let captureBounds = contentContainerView.bounds
         guard captureBounds.width > 1, captureBounds.height > 1 else {
-            return nil
+            completion(nil)
+            return
         }
         
-        let pageSnapshot = errorView.isHidden ? webView.session?.snapshot() : nil
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.scale *= TabThumbnailController.thumbnailScale
+        format.preferredRange = .standard
+        guard errorView.isHidden, let session = webView.session else {
+            completion(UIGraphicsImageRenderer(size: captureBounds.size, format: format).image { _ in
+                contentContainerView.drawHierarchy(in: captureBounds, afterScreenUpdates: false)
+            })
+            return
+        }
+        
+        let backgroundColor = (pageBackgroundView.isHidden
+                               ? contentContainerView.backgroundColor
+                               : pageBackgroundView.backgroundColor)?.resolvedColor(with: traitCollection)
+        format.opaque = backgroundColor?.cgColor.alpha == 1
+        let renderer = UIGraphicsImageRenderer(size: captureBounds.size, format: format)
         let pageFrame = webView.convert(webView.bounds, to: contentContainerView)
-        let renderer = UIGraphicsImageRenderer(size: captureBounds.size)
-        return renderer.image { _ in
-            contentContainerView.drawHierarchy(in: captureBounds, afterScreenUpdates: false)
-            pageSnapshot?.draw(in: pageFrame)
+        session.snapshot(scale: TabThumbnailController.thumbnailScale) { pageSnapshot in
+            guard let pageSnapshot else {
+                completion(nil)
+                return
+            }
+            
+            TabThumbnailController.renderingQueue.async {
+                let image = renderer.image { context in
+                    backgroundColor?.setFill()
+                    context.fill(captureBounds)
+                    pageSnapshot.draw(in: pageFrame)
+                }
+                DispatchQueue.main.async {
+                    completion(image)
+                }
+            }
         }
     }
     
@@ -495,23 +565,23 @@ extension WebContentView: GeckoViewInteractionDelegate {
     }
     
     func allowedEdgeSwipeDirections() -> GeckoEdgeSwipeDirections {
-        return historySwipeDirectionsProvider?() ?? []
+        return navigationGestureController?.allowedTrackpadDirections ?? []
     }
     
-    func edgeSwipeDidStart(_ direction: GeckoEdgeSwipeDirections) {
-        onHistorySwipeDidStart?(direction)
+    func edgeSwipeDidBegin(_ direction: GeckoEdgeSwipeDirections) {
+        navigationGestureController?.beginTrackpadGesture(direction)
     }
     
-    func edgeSwipeDidUpdate(_ progress: Double) {
-        onHistorySwipeDidUpdate?(CGFloat(progress))
+    func edgeSwipeDidChange(_ translation: CGPoint, timestamp: TimeInterval) {
+        navigationGestureController?.changeTrackpadGesture(translation: translation, timestamp: timestamp)
     }
     
-    func edgeSwipeDidComplete(_ direction: GeckoEdgeSwipeDirections) {
-        onHistorySwipeDidComplete?(direction)
+    func edgeSwipeDidEnd(_ timestamp: TimeInterval) {
+        navigationGestureController?.endTrackpadGesture(at: timestamp)
     }
     
-    func edgeSwipeDidEnd() {
-        onHistorySwipeDidEnd?()
+    func edgeSwipeDidCancel() {
+        navigationGestureController?.cancelTrackpadGesture()
     }
 }
 
