@@ -79,8 +79,13 @@ typedef struct {
     int32_t preferredFrameRate;
 } _UIUpdateRequest;
 
-extern void _UIUpdateRequestActivate(_UIUpdateRequest *request, uint32_t reason);
-extern void _UIUpdateRequestDeactivate(_UIUpdateRequest *request, uint32_t reason);
+// [reynard-browser-zh] Weakly linked: these UIKit functions do not exist on
+// older iOS releases, and a strong reference would stop the app from launching
+// on iOS 13/14. Callers check that both symbols resolve first.
+extern void _UIUpdateRequestActivate(_UIUpdateRequest *request, uint32_t reason)
+    API_AVAILABLE(ios(15.0)) __attribute__((weak_import));
+extern void _UIUpdateRequestDeactivate(_UIUpdateRequest *request, uint32_t reason)
+    API_AVAILABLE(ios(15.0)) __attribute__((weak_import));
 
 @interface _UIViewControllerTransitionContext
     : NSObject <UIViewControllerContextTransitioning>

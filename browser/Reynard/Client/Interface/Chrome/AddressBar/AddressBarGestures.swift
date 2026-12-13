@@ -67,6 +67,14 @@ final class AddressBarGestures: NSObject {
         to: NSSelectorFromString("_modifyAnimationsWithPreferredFrameRateRange:updateReason:animations:")
     )
     
+    // [reynard-browser-zh] _UIUpdateRequestActivate/Deactivate are weakly
+    // linked; only call them when the running UIKit exports both.
+    private static let supportsPanningUpdateRequests: Bool = {
+        let defaultHandle = UnsafeMutableRawPointer(bitPattern: -2)
+        return dlsym(defaultHandle, "_UIUpdateRequestActivate") != nil
+            && dlsym(defaultHandle, "_UIUpdateRequestDeactivate") != nil
+    }()
+    
     private static let panningUpdateRequest: UnsafeMutablePointer<_UIUpdateRequest> = {
         let request = UnsafeMutablePointer<_UIUpdateRequest>.allocate(capacity: 1)
         request.initialize(to: _UIUpdateRequest(flags: 0, minimumFrameRate: 80, maximumFrameRate: 120, preferredFrameRate: 120))
@@ -940,7 +948,9 @@ final class AddressBarGestures: NSObject {
     }
     
     private func setPanningUpdateRequestActive(_ isActive: Bool) {
-        guard Self.supportsHighFrameRateAnimations else {
+        guard #available(iOS 15.0, *),
+              Self.supportsHighFrameRateAnimations,
+              Self.supportsPanningUpdateRequests else {
             return
         }
         
