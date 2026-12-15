@@ -118,7 +118,7 @@ final class AddonCoordinator: NSObject, AddonEmbedderDelegate {
             fallback: "extension.xpi"
         )
         let details = [
-            String(format: NSLocalizedString("Source: %@", comment: "Add-on source host"), sourceURL.host ?? sourceURL.absoluteString),
+            String(format: NSLocalizedString("Source: %@", comment: "Add-on source host"), DownloadFileSafety.displaySource(for: sourceURL)),
             String(format: NSLocalizedString("File: %@", comment: "Add-on package name"), fileName),
         ].joined(separator: "\n")
 

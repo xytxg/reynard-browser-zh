@@ -43,6 +43,18 @@ final class NavigationGestureController: NSObject, _UINavigationInteractiveTrans
     
     weak var delegate: NavigationGestureControllerDelegate?
     
+    // [reynard-browser-zh] _UIPortalView and _UIParallaxTransitionPanGestureRecognizer
+    // are weakly linked (older iOS 13 releases do not export them, and
+    // -initWithSourceView: is missing there). Without them the swipe
+    // transition is not started instead of crashing.
+    private static let supportsSwipeTransitions: Bool = {
+        guard let portalViewClass = NSClassFromString("_UIPortalView") else {
+            return false
+        }
+        return portalViewClass.instancesRespond(to: NSSelectorFromString("initWithSourceView:"))
+    }()
+    private static let hasParallaxPanGestureRecognizer = NSClassFromString("_UIParallaxTransitionPanGestureRecognizer") != nil
+    
     private(set) var isActive = false
     private var outstandingSnapshotRemovalEvents: SnapshotRemovalEvents = []
     private var didCallWillEndSwipeGesture = false
@@ -97,7 +109,7 @@ final class NavigationGestureController: NSObject, _UINavigationInteractiveTrans
     }
     
     func shouldBeginInteractiveTransition(_ interactiveTransition: _UINavigationInteractiveTransitionBase) -> Bool {
-        guard !isActive else {
+        guard !isActive, Self.supportsSwipeTransitions else {
             return false
         }
         
@@ -125,7 +137,9 @@ final class NavigationGestureController: NSObject, _UINavigationInteractiveTrans
         withTarget target: Any,
         action: Selector
     ) -> UIPanGestureRecognizer {
-        let recognizer = _UIParallaxTransitionPanGestureRecognizer(target: target, action: action)
+        let recognizer: UIScreenEdgePanGestureRecognizer = Self.hasParallaxPanGestureRecognizer
+            ? _UIParallaxTransitionPanGestureRecognizer(target: target, action: action)
+            : UIScreenEdgePanGestureRecognizer(target: target, action: action)
         if #available(iOS 13.4, *) {
             recognizer.allowedScrollTypesMask = []
         }
@@ -135,7 +149,7 @@ final class NavigationGestureController: NSObject, _UINavigationInteractiveTrans
     // MARK: - Trackpad Gestures
     
     var allowedTrackpadDirections: GeckoEdgeSwipeDirections {
-        guard !isActive else {
+        guard !isActive, Self.supportsSwipeTransitions else {
             return []
         }
         
@@ -150,7 +164,7 @@ final class NavigationGestureController: NSObject, _UINavigationInteractiveTrans
     }
     
     func beginTrackpadGesture(_ direction: GeckoEdgeSwipeDirections) {
-        guard !isActive, let gestureRecognizerView else {
+        guard !isActive, Self.supportsSwipeTransitions, let gestureRecognizerView else {
             return
         }
         

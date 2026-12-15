@@ -225,6 +225,9 @@ final class DownloadManager {
                 to: active.destinationURL
             )
             guard imported else {
+                // [reynard-browser-zh] The temporary file was handed out by
+                // this manager; do not leave it behind when the import fails.
+                try? FileManager.default.removeItem(atPath: localFilePath)
                 DownloadStore.shared.save(
                     self.makePersistedEntry(for: active, state: .failed)
                 )
@@ -370,8 +373,8 @@ final class DownloadManager {
     }
     
     private func performDownload(_ download: FetchDownload, run: Int, usesFetch: Bool = false) async {
-        let (start, contentLength, cachedResponse) = stateQueue.sync {
-            (download.downloadedBytes, download.contentLength, download.response)
+        let (start, contentLength, cachedResponse, etag) = stateQueue.sync {
+            (download.downloadedBytes, download.contentLength, download.response, download.etag)
         }
         let isResuming = start > 0
         
@@ -390,6 +393,12 @@ final class DownloadManager {
             var request = WebRequest(uri: download.url)
             if isResuming {
                 request.header("Range", "bytes=\(start)-")
+                // [reynard-browser-zh] Only append to the partial file while the
+                // resource is unchanged; with a changed strong ETag the server
+                // answers 200 and the download restarts from the beginning.
+                if let etag, !etag.isEmpty, !etag.hasPrefix("W/") {
+                    request.header("If-Range", etag)
+                }
             }
             
             guard let fetchedResponse = try? await GeckoWebExecutor.fetch(request, flags: download.isPrivate ? .private : []) else {
@@ -448,6 +457,17 @@ final class DownloadManager {
             }
             
             await writeResponseBody(response, to: download, run: run, append: false, usesFetch: fetchesResponse)
+            return
+        }
+        
+        // [reynard-browser-zh] A 206 to a request without Range must still
+        // start at byte 0, otherwise the saved file would miss its beginning.
+        if !isResuming && statusCode == 206, let rangeStart = response.contentRange?.start, rangeStart != 0 {
+            response.body?.close()
+            stateQueue.sync {
+                download.response = nil
+                failDownloadLocked(download, run: run)
+            }
             return
         }
         
@@ -586,6 +606,10 @@ final class DownloadManager {
         download.state = .failed
         download.response = nil
         fetchDownloads.removeValue(forKey: download.id)
+        // [reynard-browser-zh] Retry always starts over under a fresh name, so
+        // the partial file is useless; remove it instead of leaving an orphan
+        // in Downloads (this also covers private downloads).
+        try? FileManager.default.removeItem(at: download.destinationURL)
         DownloadStore.shared.save(
             makePersistedEntry(for: download, state: .failed)
         )
