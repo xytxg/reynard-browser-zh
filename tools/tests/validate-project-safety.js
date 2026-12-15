@@ -592,6 +592,22 @@ requireText(
     "the weakly linked _UIUpdateRequest functions are called without checking they exist"
   );
 }
+{
+  const uikitPrivate = read("browser/Reynard/Bridging/UIKit+Private.h");
+  for (const name of ["_UIParallaxTransitionPanGestureRecognizer", "_UIPortalView"]) {
+    requireText(
+      uikitPrivate,
+      `__attribute__((weak_import))\n@interface ${name}`,
+      `the private ${name} class is a hard launch dependency on early iOS 13`
+    );
+  }
+  const navigationGestures = read("browser/Reynard/Client/Interface/ContentView/NavigationGestureController.swift");
+  requireText(
+    navigationGestures,
+    'NSClassFromString("_UIPortalView")',
+    "the weakly linked navigation gesture classes are used without checking they exist"
+  );
+}
 const contextMenuCoordinator = read("browser/Reynard/Client/Interface/ContextMenu/ContextMenuCoordinator.swift");
 requireText(
   contextMenuCoordinator,

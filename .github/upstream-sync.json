@@ -1,11 +1,21 @@
 {
   "repository": "https://github.com/minh-ton/reynard-browser",
-  "previous_commit": "50af2523215d5275d0af1b85bd72bf1c962f23d4",
-  "commit": "27412b3a9ddc6fae0ae6e7f784f96ef00d15e43a",
+  "previous_commit": "27412b3a9ddc6fae0ae6e7f784f96ef00d15e43a",
+  "commit": "e168b57d07233bda5258304f774c8598a63f108c",
   "gecko_release": "FIREFOX_162_0_RELEASE",
   "gecko_commit": "e1faf9f52600559fe0ac1366c4f05c58cf746cd7",
-  "integration_date": "2026-12-13",
-  "previous_fork_head": "14c30247cecc74fb2e49ffb9f304bd0f7e98aeb0",
+  "integration_date": "2026-12-15",
+  "previous_fork_head": "97ece926",
   "integration_base": "6114ed61",
-  "integration_method": "git format-patch 6114ed61..25aa6da1 (2026-10-15), 25aa6da1..55919a66 (2026-10-17), 55919a66..860bb6f4 (2026-10-18), 860bb6f4..6e84bfca (2026-10-20), 6e84bfca..e5276402 (2026-10-25), e5276402..072dc3a5 (2026-10-29), 072dc3a5..8ded3486 (2026-11-07), 8ded3486..bade4045 (2026-11-13), bade4045..fde6cbfe (2026-11-17), fde6cbfe..337bc701 (2026-12-01), 337bc701..a48d085e (2026-12-05), a48d085e..50af2523 (2026-12-11) and 50af2523..27412b3a (2026-12-13; 1f77aa68 skipped, the fork's own release workflow is unaffected) + git am -3 (upstream authorship preserved); independent repository histories"
+  "integration_method": "git format-patch 6114ed61..25aa6da1 (2026-10-15), 25aa6da1..55919a66 (2026-10-17), 55919a66..860bb6f4 (2026-10-18), 860bb6f4..6e84bfca (2026-10-20), 6e84bfca..e5276402 (2026-10-25), e5276402..072dc3a5 (2026-10-29), 072dc3a5..8ded3486 (2026-11-07), 8ded3486..bade4045 (2026-11-13), bade4045..fde6cbfe (2026-11-17), fde6cbfe..337bc701 (2026-12-01), 337bc701..a48d085e (2026-12-05), a48d085e..50af2523 (2026-12-11) and 50af2523..27412b3a (2026-12-13; 1f77aa68 skipped, the fork's own release workflow is unaffected) and 27412b3a..e168b57 (2026-12-15; bb29019, 88ca693, 7143ada and e168b57 applied; 1be4fb1 tab bar redesign deferred to the next sync) + git am -3 (upstream authorship preserved); independent repository histories",
+  "skipped_commits": [
+    {
+      "commit": "1f77aa68",
+      "reason": "upstream release-workflow fix; the fork has its own release workflow"
+    },
+    {
+      "commit": "1be4fb1",
+      "reason": "tab bar redesign feature (not a fix); not yet applied, include it in the next feature sync"
+    }
+  ]
 }

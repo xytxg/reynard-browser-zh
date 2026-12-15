@@ -33,11 +33,11 @@
 | 字段 | 值 |
 | --- | --- |
 | 上游仓库 | `https://github.com/minh-ton/reynard-browser` |
-| 已合并到的上游提交 | `27412b3a9ddc6fae0ae6e7f784f96ef00d15e43a`（Reynard 0.25.0 之后的 `main`；0.25.0 标签为 `1b0bde3f`） |
-| 上一次基线 | `50af2523215d5275d0af1b85bd72bf1c962f23d4`（Reynard 0.24.3，v0.24.3-zh.1） |
+| 已合并到的上游提交 | `e168b57d07233bda5258304f774c8598a63f108c`（Reynard 0.25.0 之后的 `main`；其中 `1be4fb1` 标签栏重做暂未引入） |
+| 上一次基线 | `27412b3a9ddc6fae0ae6e7f784f96ef00d15e43a`（Reynard 0.25.0，v0.25.0-zh.1） |
 | Gecko | `FIREFOX_162_0_RELEASE`，固定提交 `e1faf9f52600559fe0ac1366c4f05c58cf746cd7` |
-| 合并日期 | 2026-12-13（同步分支 `sync/upstream-0.25.0`） |
-| 方式 | `6114ed61..25aa6da1`、`25aa6da1..55919a66`、`55919a66..860bb6f4`、`860bb6f4..6e84bfca`、`6e84bfca..e5276402`、`e5276402..072dc3a5`、`072dc3a5..8ded3486`、`8ded3486..bade4045`、`bade4045..fde6cbfe`、`fde6cbfe..337bc701`、`337bc701..a48d085e`、`a48d085e..50af2523`、`50af2523..27412b3a` 十三段 `git format-patch` + `git am -3` |
+| 合并日期 | 2026-12-15（同步分支 `sync/upstream-emoji-600`） |
+| 方式 | `6114ed61..25aa6da1`、`25aa6da1..55919a66`、`55919a66..860bb6f4`、`860bb6f4..6e84bfca`、`6e84bfca..e5276402`、`e5276402..072dc3a5`、`072dc3a5..8ded3486`、`8ded3486..bade4045`、`bade4045..fde6cbfe`、`fde6cbfe..337bc701`、`337bc701..a48d085e`、`a48d085e..50af2523`、`50af2523..27412b3a`、`27412b3a..e168b57`（跳过 `1be4fb1`）十四段 `git format-patch` + `git am -3` |
 
 各版本的同步内容见 [`CHANGELOG.md`](../CHANGELOG.md)。
 
@@ -129,6 +129,10 @@
     标签快照改为在存储队列上序列化会话状态，仍只写普通标签页并保留 0.4 秒合并写入；新的地址栏滑动与网页前进/后退手势只在当前模式的标签页之间切换，历史快照只在内存中。
     地址栏滑动使用的私有函数 `_UIUpdateRequestActivate`/`_UIUpdateRequestDeactivate` 改为弱链接，并在调用前确认符号存在，避免 iOS 13/14 启动失败。
     文件：`TabManagementStore.swift`、`TabManager.swift`、`UIKit+Private.h`、`AddressBarGestures.swift`；提交：`84fb4295`、`834c40b5`（合并时）、`eedf183d`。
+20. v0.25.0-zh.2 审查修复：网页前进/后退手势用到的私有类 `_UIPortalView`、`_UIParallaxTransitionPanGestureRecognizer` 弱链接，缺少时不启动滑动转场；
+    失败的下载删除半截文件（含私密下载），扩展下载导入失败时删除临时文件；Range 续传带强 ETag 的 `If-Range`；未请求 Range 却收到非 0 起点的 206 判为失败；
+    窗口销毁时取消排队中的下载确认；文件名去掉行/段分隔符、C1 控制字符与不可见格式字符，确认框来源只显示主机名或协议。
+    文件：`UIKit+Private.h`、`NavigationGestureController.swift`、`DownloadManager.swift`、`DownloadsCoordinator.swift`、`DownloadSafety.swift`、`AddonCoordinator.swift`；提交：`e9313885`；测试：`Tests/DownloadSafetyTests.swift`。
 
 所有上述约束由 `tools/tests/validate-project-safety.js` 做静态断言，PR 与 `main` 推送时运行。
 
@@ -136,7 +140,7 @@
 
 | 方面 | 本分支的做法 | 文件 / 提交 |
 | --- | --- | --- |
-| iOS 13 兼容 | 发布包最低系统 iOS 13.0。额外的运行时可用性补丁：`NativeLayerCA.mm` 的 iOS 14/15 接口加 `@available` 保护；Firefox 156 起使用的 iOS 14 HDR 色彩空间常量加保护；Gecko 链接时显式加入 `libclang_rt.ios.a`，使可用性检查在新 SDK 下正常工作；私有类 `_UIContextMenuStyle` 改为弱链接（`API_AVAILABLE(ios(14.0))`）；私有函数 `_UIUpdateRequestActivate`/`_UIUpdateRequestDeactivate` 弱链接并在调用前检查。 | `patches/zz-compat/iOS13RuntimeAvailability.patch`（`46a3d127`、`44387bc9`、`e967e530`）；`tools/development/build-gecko.sh`（`0fca4e07`）；`browser/Reynard/Bridging/UIKit+Private.h`（`980335dc`、`eedf183d`） |
+| iOS 13 兼容 | 发布包最低系统 iOS 13.0。额外的运行时可用性补丁：`NativeLayerCA.mm` 的 iOS 14/15 接口加 `@available` 保护；Firefox 156 起使用的 iOS 14 HDR 色彩空间常量加保护；Gecko 链接时显式加入 `libclang_rt.ios.a`，使可用性检查在新 SDK 下正常工作；私有类 `_UIContextMenuStyle` 改为弱链接（`API_AVAILABLE(ios(14.0))`）；私有函数 `_UIUpdateRequestActivate`/`_UIUpdateRequestDeactivate` 弱链接并在调用前检查；私有类 `_UIPortalView`、`_UIParallaxTransitionPanGestureRecognizer` 弱链接并在使用前检查。 | `patches/zz-compat/iOS13RuntimeAvailability.patch`（`46a3d127`、`44387bc9`、`e967e530`）；`tools/development/build-gecko.sh`（`0fca4e07`）；`browser/Reynard/Bridging/UIKit+Private.h`（`980335dc`、`eedf183d`、`e9313885`） |
 | iOS 27 SDK 检查 | 上游自 `40bb028a` 起改用 Xcode 27.2 构建并关闭部署目标检查；本分支发布包仍用 Xcode 26 构建、保持 iOS 13 目标，另用 Xcode 27 单独编译（含重新构建 ZIPFoundation，因为 `.swiftmodule` 只能被同版本编译器加载）并检查 iOS 27 SDK 加载命令；打包时把无扩展名的 `XUL` 规范化为 `XUL.dylib`。上游同期改写的分段构建工作流未采用，本分支沿用自己的分段续编（见下文）。 | `06d0c4ed`、`74e4a986`；`tools/release/create-unsigned-ipa.sh`、`tools/release/verify-unsigned-ipa.py` |
 | AppleVT（VideoToolbox） | 把 iOS 17 解码器键与 iOS 17.4 编码器键的引用放进对应的运行时可用性分支，不再在 iOS 13 上引用。 | `patches/dom/media/platforms/apple/AppleVTDecoder.cpp.patch`、`AppleVTEncoder.cpp.patch`（`bba67053`） |
 | JIT 开发者磁盘映像（DDI） | 上游从 `github.com/doronz88/DeveloperDiskImage/raw/refs/heads/main` 下载且不校验哈希；本分支固定到 `doronz88/DeveloperDiskImage` 修订 `6eae353ae694bda1c421d4a3eee5459ae59c99a1`，只允许 `raw.githubusercontent.com`，Cryptex（iOS 26.4+，5 个文件）与 Personalized（iOS 26.4 以下，3 个文件）均校验大小与 SHA-256，失败即清理。 | `browser/Reynard/JIT/RPPairing/DDIManager.swift`（`e967e530`、`23abe1c2`、`3b69b2eb`） |
@@ -190,11 +194,11 @@ The current baseline is recorded in [`.github/upstream-sync.json`](../.github/up
 | Field | Value |
 | --- | --- |
 | Upstream repository | `https://github.com/minh-ton/reynard-browser` |
-| Upstream commit merged up to | `27412b3a9ddc6fae0ae6e7f784f96ef00d15e43a` (`main` after Reynard 0.25.0; the 0.25.0 tag is `1b0bde3f`) |
-| Previous baseline | `50af2523215d5275d0af1b85bd72bf1c962f23d4` (Reynard 0.24.3, v0.24.3-zh.1) |
+| Upstream commit merged up to | `e168b57d07233bda5258304f774c8598a63f108c` (`main` after Reynard 0.25.0; the `1be4fb1` tab bar redesign is not applied yet) |
+| Previous baseline | `27412b3a9ddc6fae0ae6e7f784f96ef00d15e43a` (Reynard 0.25.0, v0.25.0-zh.1) |
 | Gecko | `FIREFOX_162_0_RELEASE`, pinned commit `e1faf9f52600559fe0ac1366c4f05c58cf746cd7` |
-| Integration date | 2026-12-13 (sync branch `sync/upstream-0.25.0`) |
-| Method | `git format-patch` + `git am -3` in thirteen ranges: `6114ed61..25aa6da1`, `25aa6da1..55919a66`, `55919a66..860bb6f4`, `860bb6f4..6e84bfca`, `6e84bfca..e5276402`, `e5276402..072dc3a5`, `072dc3a5..8ded3486`, `8ded3486..bade4045`, `bade4045..fde6cbfe`, `fde6cbfe..337bc701`, `337bc701..a48d085e`, `a48d085e..50af2523`, `50af2523..27412b3a` |
+| Integration date | 2026-12-15 (sync branch `sync/upstream-emoji-600`) |
+| Method | `git format-patch` + `git am -3` in fourteen ranges: `6114ed61..25aa6da1`, `25aa6da1..55919a66`, `55919a66..860bb6f4`, `860bb6f4..6e84bfca`, `6e84bfca..e5276402`, `e5276402..072dc3a5`, `072dc3a5..8ded3486`, `8ded3486..bade4045`, `bade4045..fde6cbfe`, `fde6cbfe..337bc701`, `337bc701..a48d085e`, `a48d085e..50af2523`, `50af2523..27412b3a`, `27412b3a..e168b57` (skipping `1be4fb1`) |
 
 What each sync brought in is listed in [`CHANGELOG.md`](../CHANGELOG.md) (in Chinese).
 
@@ -314,6 +318,14 @@ Changes this fork adds on top of upstream (paths are relative to the repository 
     history snapshots stay in memory. The private `_UIUpdateRequestActivate`/`_UIUpdateRequestDeactivate` functions used by the
     address-bar swipe are weak-linked and checked before use, so iOS 13/14 can still launch. Files: `TabManagementStore.swift`,
     `TabManager.swift`, `UIKit+Private.h`, `AddressBarGestures.swift`; commits `84fb4295`, `834c40b5` (during the merge), `eedf183d`.
+20. v0.25.0-zh.2 review fixes: the private `_UIPortalView` and `_UIParallaxTransitionPanGestureRecognizer` classes used by the
+    page back/forward gesture are weak-linked, and the swipe transition does not start when they are missing. Failed downloads
+    delete their partial file (private downloads too), and a failed extension-download import deletes its temporary file; Range
+    resumes send `If-Range` with a strong ETag; a 206 that does not start at byte 0 for a request without Range fails. Queued
+    download confirmations are cancelled when their window goes away. File names drop line/paragraph separators, C1 controls and
+    invisible format characters, and the confirmation shows only the host or scheme as the source. Files: `UIKit+Private.h`,
+    `NavigationGestureController.swift`, `DownloadManager.swift`, `DownloadsCoordinator.swift`, `DownloadSafety.swift`,
+    `AddonCoordinator.swift`; commit `e9313885`; tests: `Tests/DownloadSafetyTests.swift`.
 
 These constraints are asserted statically by `tools/tests/validate-project-safety.js`, which runs on pull requests and
 pushes to `main`.
@@ -322,7 +334,7 @@ pushes to `main`.
 
 | Area | What this fork does | Files / commits |
 | --- | --- | --- |
-| iOS 13 compatibility | Shipping packages target iOS 13.0. Extra runtime-availability patches: `@available` guards for iOS 14/15 APIs in `NativeLayerCA.mm`; a guard for the iOS 14 HDR color-space constants used since Firefox 156; `libclang_rt.ios.a` linked explicitly into Gecko so availability checks work with newer SDKs; the private `_UIContextMenuStyle` class weak-linked (`API_AVAILABLE(ios(14.0))`); the private `_UIUpdateRequestActivate`/`_UIUpdateRequestDeactivate` functions weak-linked and checked before use. | `patches/zz-compat/iOS13RuntimeAvailability.patch` (`46a3d127`, `44387bc9`, `e967e530`); `tools/development/build-gecko.sh` (`0fca4e07`); `browser/Reynard/Bridging/UIKit+Private.h` (`980335dc`, `eedf183d`) |
+| iOS 13 compatibility | Shipping packages target iOS 13.0. Extra runtime-availability patches: `@available` guards for iOS 14/15 APIs in `NativeLayerCA.mm`; a guard for the iOS 14 HDR color-space constants used since Firefox 156; `libclang_rt.ios.a` linked explicitly into Gecko so availability checks work with newer SDKs; the private `_UIContextMenuStyle` class weak-linked (`API_AVAILABLE(ios(14.0))`); the private `_UIUpdateRequestActivate`/`_UIUpdateRequestDeactivate` functions weak-linked and checked before use; the private `_UIPortalView` and `_UIParallaxTransitionPanGestureRecognizer` classes weak-linked and checked before use. | `patches/zz-compat/iOS13RuntimeAvailability.patch` (`46a3d127`, `44387bc9`, `e967e530`); `tools/development/build-gecko.sh` (`0fca4e07`); `browser/Reynard/Bridging/UIKit+Private.h` (`980335dc`, `eedf183d`, `e9313885`) |
 | iOS 27 SDK checks | Upstream builds with Xcode 27.2 since `40bb028a` and turns off the deployment-target diagnostic; this fork still builds packages with Xcode 26 at the iOS 13 target, and a separate Xcode 27 build (which rebuilds ZIPFoundation, since a `.swiftmodule` only loads in the compiler that made it) checks the iOS 27 SDK load commands; packaging renames the extensionless `XUL` to `XUL.dylib`. Upstream's rewritten staged build workflow is not adopted; the fork keeps its own resumable passes (below). | `06d0c4ed`, `74e4a986`; `tools/release/create-unsigned-ipa.sh`, `tools/release/verify-unsigned-ipa.py` |
 | AppleVT (VideoToolbox) | References to the iOS 17 decoder key and iOS 17.4 encoder keys are moved inside their runtime-availability branches, so iOS 13 never touches them. | `patches/dom/media/platforms/apple/AppleVTDecoder.cpp.patch`, `AppleVTEncoder.cpp.patch` (`bba67053`) |
 | JIT Developer Disk Image (DDI) | Upstream downloads from `github.com/doronz88/DeveloperDiskImage/raw/refs/heads/main` without hash checks; this fork pins `doronz88/DeveloperDiskImage` at revision `6eae353ae694bda1c421d4a3eee5459ae59c99a1`, allows only `raw.githubusercontent.com`, and verifies size and SHA-256 of both the Cryptex set (iOS 26.4+, 5 files) and the Personalized set (below iOS 26.4, 3 files), deleting them on failure. | `browser/Reynard/JIT/RPPairing/DDIManager.swift` (`e967e530`, `23abe1c2`, `3b69b2eb`) |

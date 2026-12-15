@@ -42,6 +42,11 @@ final class DownloadsCoordinator {
         if let storeObserver {
             NotificationCenter.default.removeObserver(storeObserver)
         }
+        // [reynard-browser-zh] Answer confirmations that were never shown, so
+        // their response streams are closed and extension callers resume.
+        let pendingRequests = confirmationQueue
+        confirmationQueue.removeAll()
+        pendingRequests.forEach { $0.completion(false) }
     }
     
     func startObservingStore() {
@@ -90,7 +95,7 @@ final class DownloadsCoordinator {
         queueConfirmation(
             ConfirmationRequest(
                 fileName: fileName,
-                sourceHost: sourceURL.host ?? sourceURL.absoluteString,
+                sourceHost: DownloadFileSafety.displaySource(for: sourceURL),
                 expectedBytes: response.contentLength,
                 mimeType: response.mimeType,
                 existingFileURL: existingFileURL,
@@ -123,7 +128,7 @@ final class DownloadsCoordinator {
             queueConfirmation(
                 ConfirmationRequest(
                     fileName: fileName,
-                    sourceHost: sourceURL.host ?? sourceURL.absoluteString,
+                    sourceHost: DownloadFileSafety.displaySource(for: sourceURL),
                     expectedBytes: nil,
                     mimeType: mimeType,
                     existingFileURL: nil,

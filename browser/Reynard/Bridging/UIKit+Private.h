@@ -164,10 +164,15 @@ extern void _UIUpdateRequestDeactivate(_UIUpdateRequest *request, uint32_t reaso
                                        action:(SEL)action;
 @end
 
+// [reynard-browser-zh] Weakly linked: early iOS 13 releases do not export
+// these classes, and a strong class reference would stop the app from
+// launching there. NavigationGestureController checks them at runtime.
+__attribute__((weak_import))
 @interface _UIParallaxTransitionPanGestureRecognizer
     : UIScreenEdgePanGestureRecognizer
 @end
 
+__attribute__((weak_import))
 @interface _UIPortalView : UIView
 - (nonnull instancetype)initWithSourceView:(UIView *)sourceView;
 @property(nonatomic) BOOL hidesSourceView;

@@ -94,6 +94,30 @@ enum DownloadFileSafety {
         0x2069,
     ]
 
+    private static let invisibleFormatCategories: Set<Unicode.GeneralCategory> = [
+        .format,
+        .lineSeparator,
+        .paragraphSeparator,
+    ]
+
+    /// [reynard-browser-zh] Short source text for confirmation alerts: the
+    /// host, the inner host of a blob: URL, or just the scheme for data: and
+    /// other host-less URLs, so a multi-megabyte URL never fills the alert.
+    static func displaySource(for url: URL) -> String {
+        if let host = url.host, !host.isEmpty {
+            return host
+        }
+        if url.scheme?.lowercased() == "blob",
+           let innerURL = URL(string: String(url.absoluteString.dropFirst("blob:".count))),
+           let innerHost = innerURL.host, !innerHost.isEmpty {
+            return innerHost
+        }
+        if let scheme = url.scheme, !scheme.isEmpty {
+            return scheme.lowercased() + ":"
+        }
+        return String(url.absoluteString.prefix(64))
+    }
+
     static func sanitizedFileName(_ value: String, fallback: String) -> String {
         let normalizedValue = value.precomposedStringWithCanonicalMapping
         var sanitized = ""
@@ -110,6 +134,14 @@ enum DownloadFileSafety {
             }
 
             if scalarValue == 0 || scalarValue < 0x20 || scalarValue == 0x7F || bidiControlScalars.contains(scalarValue) {
+                continue
+            }
+
+            // [reynard-browser-zh] Line/paragraph separators, C1 controls and
+            // invisible format characters can fake extra lines (such as a
+            // "Source:" line) in the confirmation alert. The zero-width joiner
+            // is kept so emoji sequences in file names stay intact.
+            if (0x80...0x9F).contains(scalarValue) || (scalarValue != 0x200D && invisibleFormatCategories.contains(scalar.properties.generalCategory)) {
                 continue
             }
 

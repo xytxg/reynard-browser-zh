@@ -35,6 +35,7 @@ private struct DownloadSafetyTests {
         try testContainedPaths()
         try testCapturedTemporaryPaths()
         try testDuplicateFileNames()
+        try testInvisibleCharactersAndSourceDisplay()
         print("DownloadSafetyTests: all tests passed")
     }
 
@@ -216,5 +217,16 @@ private struct DownloadSafetyTests {
                    "Negative received bytes produced invalid progress")
         try expect(DownloadProgressSafety.aggregateProgress([]) == 0,
                    "No transfers produced nonzero progress")
+    }
+
+    private static func testInvisibleCharactersAndSourceDisplay() throws {
+        let spoofed = DownloadFileSafety.sanitizedFileName("invoice\u{2028}Source: bank.example\u{2029}\u{200B}\u{FEFF}\u{0085}.pdf", fallback: "Download")
+        try expect(spoofed == "invoiceSource: bank.example.pdf".replacingOccurrences(of: ":", with: "-"), "Separators or format characters survived sanitization: \(spoofed)")
+        let emoji = DownloadFileSafety.sanitizedFileName("family \u{1F468}\u{200D}\u{1F469}.png", fallback: "Download")
+        try expect(emoji.unicodeScalars.contains("\u{200D}"), "Zero-width joiner in emoji was removed")
+        try expect(DownloadFileSafety.displaySource(for: URL(string: "https://files.example.com/a.zip")!) == "files.example.com", "Host source changed")
+        try expect(DownloadFileSafety.displaySource(for: URL(string: "blob:https://app.example.com/1234")!) == "app.example.com", "Blob source did not show its inner host")
+        let dataURL = URL(string: "data:text/plain;base64," + String(repeating: "QUFB", count: 4096))!
+        try expect(DownloadFileSafety.displaySource(for: dataURL) == "data:", "Data URL source was not shortened")
     }
 }
