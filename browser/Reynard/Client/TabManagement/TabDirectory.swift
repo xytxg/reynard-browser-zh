@@ -48,7 +48,7 @@ struct TabDirectory {
     }
 
     func results(for query: String, in scope: Scope) -> [Entry] {
-        let tokens = Self.fold(query).split(whereSeparator: \.isWhitespace)
+        let tokens = Self.fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
         return ordered.compactMap { item in
             switch scope {
             case .duplicates:
@@ -58,7 +58,7 @@ struct TabDirectory {
             case .all:
                 break
             }
-            guard tokens.allSatisfy({ item.searchable.contains(String($0)) }) else { return nil }
+            guard tokens.allSatisfy({ item.searchable.contains($0) }) else { return nil }
             return item.entry
         }
     }

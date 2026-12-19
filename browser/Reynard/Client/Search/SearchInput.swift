@@ -2,11 +2,11 @@ import Foundation
 
 /// Shared by the address bar, the engine editor and the suggestion client.
 enum SearchInput {
-    private static let unreserved = CharacterSet(
+    nonisolated private static let unreserved = CharacterSet(
         charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
     )
 
-    static func encodedTerm(_ text: String) -> String {
+    nonisolated static func encodedTerm(_ text: String) -> String {
         text.addingPercentEncoding(withAllowedCharacters: unreserved) ?? ""
     }
 
@@ -44,7 +44,7 @@ enum SearchInput {
     }
 
     // URL paths, queries and fragments can be case-sensitive. Preserve all of them.
-    static func identity(for url: URL) -> String {
+    nonisolated static func identity(for url: URL) -> String {
         guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let host = parts.host, let scheme = parts.scheme else { return url.absoluteString }
         parts.scheme = scheme.lowercased()
