@@ -12,8 +12,8 @@ final class PrivateBrowsingSectionViewController: UIViewController {
         static let horizontalInset: CGFloat = 2
         static let sectionBottomSpacing: CGFloat = 24
         static let cornerRadius: CGFloat = 17
-        static let titleFontSize: CGFloat = 28
-        static let messageFontSize: CGFloat = 17
+        static let titleFontSize: CGFloat = 19
+        static let messageFontSize: CGFloat = 15
         static let labelSpacing: CGFloat = 10
         static let maximumContentWidth: CGFloat = 580
         static let narrowContentTopInset: CGFloat = 24
@@ -73,8 +73,8 @@ final class PrivateBrowsingSectionViewController: UIViewController {
             for: .systemFont(ofSize: UX.titleFontSize, weight: .bold)
         )
         label.text = NSLocalizedString("Private Browsing", comment: "")
-        label.textAlignment = .center
-        label.textColor = .label
+        label.textAlignment = .natural
+        label.textColor = BrowserStyle.privateAccent
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         return label
@@ -87,7 +87,7 @@ final class PrivateBrowsingSectionViewController: UIViewController {
             for: .systemFont(ofSize: UX.messageFontSize, weight: .regular)
         )
         label.text = NSLocalizedString("After you close a tab, Reynard won’t remember any of your browsing history or cookies. However, downloads and new bookmarks will be saved.", comment: "")
-        label.textAlignment = .center
+        label.textAlignment = .natural
         label.textColor = .secondaryLabel
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true

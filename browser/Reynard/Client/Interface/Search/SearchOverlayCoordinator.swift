@@ -81,6 +81,7 @@ final class SearchOverlayCoordinator {
     }
     
     private var searchableOpenTabs: [UserDataSearch.OpenTab] {
+        guard Prefs.SearchSettings.searchOpenedTabs else { return [] }
         return tabManager.activeTabs
             .filter { $0 !== tabManager.selectedTab }
             .map { UserDataSearch.OpenTab(id: $0.id, title: $0.title, url: $0.url) }
@@ -120,34 +121,22 @@ final class SearchOverlayCoordinator {
     
     func addressBar(_ addressBar: AddressBar, didChangeText query: String, previousText: String, isDelete: Bool) {
         browserChrome.addressBar.recordEditForAutocomplete(previousText: previousText, currentText: query, isDelete: isDelete)
-        guard shouldShowSearchSuggestions(in: tabManager.selectedTabMode) else {
-            self.query = query
-            dismissSearch(animated: true) { [weak self] in
-                self?.searchViewController.clearSuggestions()
-            }
-            return
-        }
-        
-        guard !query.isEmpty else {
-            dismissSearch(animated: true) { [weak self] in
-                self?.clearSuggestions()
-            }
-            return
-        }
-        
-        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedQuery.isEmpty else {
-            self.query = query
+        // The input method owns the pre-edit text until a candidate is committed.
+        guard !addressBar.hasMarkedText,
+              shouldShowSearchSuggestions(in: tabManager.selectedTabMode),
+              !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            clearSuggestions()
             dismissSearch(animated: true)
-            searchViewController.updateQuery(query, openTabs: searchableOpenTabs)
             return
         }
-        
+
         self.query = query
         presentSearchIfNeeded()
-        searchViewController.updateQuery(query, openTabs: searchableOpenTabs)
+        searchViewController.updateQuery(
+            query, openTabs: searchableOpenTabs, isPrivate: tabManager.selectedTabMode == .private
+        )
     }
-    
+
     func addressBarDidEndEditing(_ addressBar: AddressBar) {
         if overlayCoordinator.consumeAddressBarScrollDismissal(for: .search) {
             restoresSuggestionsOnFocus = true
@@ -178,12 +167,12 @@ final class SearchOverlayCoordinator {
     }
     
     private func dismissSearch(animated: Bool, completion: (() -> Void)? = nil) {
+        if animated { searchViewController.cancelPending() }
         searchTransitionID += 1
         let transitionID = searchTransitionID
         overlayCoordinator.dismiss(.search, animated: animated) { [weak self] in
             guard let self,
                   self.searchTransitionID == transitionID else {
-                completion?()
                 return
             }
             self.toolbarController.unlock(for: .searchOverlay)

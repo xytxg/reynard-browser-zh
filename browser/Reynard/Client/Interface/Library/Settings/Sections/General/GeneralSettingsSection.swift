@@ -7,79 +7,49 @@
 
 import UIKit
 
-struct GeneralSettingsSection {
-    enum Row: CaseIterable {
-        case defaultBrowser
-        case addons
-        case browsing
-        case search
-        case newTab
-        case homepage
-        case languages
-        case appearance
-    }
-    
-    var rowCount: Int {
-        return Row.allCases.count
-    }
-    
-    func cell(at index: Int) -> UITableViewCell {
-        guard Row.allCases.indices.contains(index) else {
-            return UITableViewCell()
-        }
-        
-        switch Row.allCases[index] {
-        case .defaultBrowser:
-            return SettingsViewUtils.disclosureCell(
-                title: NSLocalizedString(
-                    "Default Browser",
-                    tableName: "SettingsLocalizable",
-                    comment: ""
-                ),
-                subtitle: DefaultBrowserSettings.statusText
-            )
-        case .addons:
-            return SettingsViewUtils.disclosureCell(title: NSLocalizedString("Add-ons", comment: ""))
-        case .browsing:
-            return SettingsViewUtils.disclosureCell(title: NSLocalizedString("Browsing", comment: ""))
-        case .search:
-            return SettingsViewUtils.disclosureCell(title: NSLocalizedString("Search", comment: ""))
-        case .newTab:
-            return SettingsViewUtils.disclosureCell(title: NSLocalizedString("New Tab", comment: ""))
-        case .homepage:
-            return SettingsViewUtils.disclosureCell(title: NSLocalizedString("Homepage", comment: ""))
-        case .languages:
-            return SettingsViewUtils.disclosureCell(title: NSLocalizedString("Languages", comment: ""))
-        case .appearance:
-            return SettingsViewUtils.disclosureCell(title: NSLocalizedString("Appearance", comment: ""))
-        }
-    }
-    
-    func selectRow(at index: Int, from viewController: UIViewController) {
-        guard Row.allCases.indices.contains(index) else {
-            return
-        }
-        
-        let destination: UIViewController
-        switch Row.allCases[index] {
-        case .defaultBrowser:
-            DefaultBrowserSettings.open(in: viewController.view.window)
-            return
-        case .addons:
-            destination = AddonsPreferencesViewController()
-        case .browsing:
-            destination = BrowsingPreferencesViewController()
-        case .search:
-            destination = SearchPreferencesViewController()
-        case .newTab:
-            destination = NewTabPreferencesViewController()
-        case .homepage:
-            destination = HomepagePreferencesViewController()
-        case .languages:
-            destination = LanguagesPreferencesViewController()
-        case .appearance:
-            destination = AppearancePreferencesViewController()
-        }
-        viewController.navigationController?.pushViewController(destination, animated: true)
-    }
+enum GeneralSettingsSection {
+    static let links: [SettingsLink] = [
+        SettingsLink(
+            NSLocalizedString("Search", comment: ""),
+            "magnifyingglass", "搜索引擎 搜索建议 联想 search engine Google 百度 Bing",
+            subtitle: { Prefs.SearchSettings.searchEngine.displayName },
+            destination: { SearchPreferencesViewController() }
+        ),
+        SettingsLink(
+            NSLocalizedString("Appearance", comment: ""),
+            "paintbrush", "外观 主题 深色 浅色 夜间 地址栏 工具栏 appearance dark theme toolbar",
+            destination: { AppearancePreferencesViewController() }
+        ),
+        SettingsLink(
+            NSLocalizedString("Homepage", comment: ""),
+            "house", "主页 首页 壁纸 快捷入口 收藏 常访 最近关闭 homepage wallpaper",
+            destination: { HomepagePreferencesViewController() }
+        ),
+        SettingsLink(
+            NSLocalizedString("New Tab", comment: ""),
+            "plus.square.on.square", "新标签页 启动 new tab",
+            destination: { NewTabPreferencesViewController() }
+        ),
+        SettingsLink(
+            NSLocalizedString("Browsing", comment: ""),
+            "safari", "浏览 阅读模式 缩放 桌面版 手势 链接 browsing reader zoom desktop",
+            destination: { BrowsingPreferencesViewController() }
+        ),
+        SettingsLink(
+            NSLocalizedString("Add-ons", comment: ""),
+            "puzzlepiece.extension", "扩展 插件 附加组件 addons extensions",
+            destination: { AddonsPreferencesViewController() }
+        ),
+        SettingsLink(
+            NSLocalizedString("Languages", comment: ""),
+            "globe", "语言 语言偏好 languages",
+            destination: { LanguagesPreferencesViewController() }
+        ),
+        SettingsLink(
+            NSLocalizedString("Default Browser", tableName: "SettingsLocalizable", comment: ""),
+            "checkmark.circle", "默认浏览器 设置 default browser",
+            subtitle: { DefaultBrowserSettings.statusText },
+            open: { DefaultBrowserSettings.open(in: $0.view.window) }
+        ),
+    ]
 }

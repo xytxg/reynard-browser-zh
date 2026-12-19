@@ -219,6 +219,10 @@ final class BottomToolbar: UIView {
         arrangeButtons()
     }
     
+    func updateTabCount(_ count: Int, isPrivate: Bool) {
+        button(for: .tabOverview).applyTabCount(count, isPrivate: isPrivate)
+    }
+
     func setMenuButtonIndicatesUpdate(_ hasUpdate: Bool) {
         button(for: .library).setImage(
             hasUpdate ? UIImage(named: "reynard.ellipsis.circle.badge") : UIImage(named: "reynard.ellipsis.circle"),

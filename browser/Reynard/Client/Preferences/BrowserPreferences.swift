@@ -42,7 +42,8 @@ final class BrowserPreferences {
             key("SearchSettings", "customSearchTemplate"): "",
             key("SearchSettings", "searchSuggestionProvider"): SearchCompletion.Provider.google.rawValue,
             key("SearchSettings", "showSearchSuggestions"): true,
-            key("SearchSettings", "showSearchSuggestionsInPrivateBrowsing"): true,
+            key("SearchSettings", "showSearchSuggestionsInPrivateBrowsing"): false,
+            key("SearchSettings", "networkSuggestions"): true,
             key("SearchSettings", "searchBrowsingHistory"): true,
             key("SearchSettings", "searchBookmarks"): true,
             key("SearchSettings", "searchOpenedTabs"): true,
@@ -82,6 +83,7 @@ final class BrowserPreferences {
             
             // Homepage
             key("HomepageSettings", "openingScreen"): HomepageOpeningScreen.homepage.rawValue,
+            key("HomepageSettings", "showsShortcuts"): true,
             key("HomepageSettings", "showsFavorites"): true,
             key("HomepageSettings", "showsFavoritesInPrivateBrowsing"): false,
             key("HomepageSettings", "favoriteRowCount"): 2,
@@ -251,6 +253,11 @@ final class BrowserPreferences {
             }
         }
         
+        static var networkSuggestions: Bool {
+            get { prefs.bool(forSetting: "SearchSettings", key: "networkSuggestions") }
+            set { prefs.set(newValue, forSetting: "SearchSettings", key: "networkSuggestions") }
+        }
+
         static var searchBrowsingHistory: Bool {
             get {
                 return prefs.bool(forSetting: "SearchSettings", key: "searchBrowsingHistory")
@@ -643,6 +650,14 @@ final class BrowserPreferences {
             }
         }
         
+        static var showsShortcuts: Bool {
+            get { prefs.bool(forSetting: "HomepageSettings", key: "showsShortcuts") }
+            set {
+                prefs.set(newValue, forSetting: "HomepageSettings", key: "showsShortcuts")
+                NotificationCenter.default.post(name: .homepageSettingsDidChange, object: nil)
+            }
+        }
+
         static var showsFavorites: Bool {
             get {
                 return prefs.bool(forSetting: "HomepageSettings", key: "showsFavorites")

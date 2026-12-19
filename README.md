@@ -1,13 +1,15 @@
 <img width="100" height="100" src="https://github.com/user-attachments/assets/1c42dda2-b778-4342-9f94-8f852c3ad652" />
 
-# Reynard Browser ZH · 简体中文维护版
+# Reynard Browser ZH · iOS 原生浏览器
 
-**在 iOS 上运行 Firefox Gecko 的开源浏览器。** Reynard Browser ZH 是 [Reynard Browser](https://github.com/minh-ton/reynard-browser) 的**非官方简体中文维护分支**，主要维护中文本地化、安全修复及自动化构建，而非重新开发一个浏览器内核。
+**从主页开始搜索，在几十个标签中找回刚才那一页。** 这个独立维护的 iOS 客户端基于 [Reynard Browser](https://github.com/minh-ton/reynard-browser)，沿用 Firefox Gecko、WebExtension 与 JIT 架构，提供简体中文和英文界面。
 
-- **Gecko 内核：** 保留上游 Firefox Gecko、WebExtension 与 JIT 相关架构。
-- **中文与兼容性：** 简体中文界面，正式构建最低支持 iOS 13；独立检查 iOS 27 SDK 的源码与链接兼容性。
-- **隐私与可靠性：** 改进网站权限来源隔离、下载及扩展安装包检查，并持续维护回归测试。
-- **开放构建：** 发布普通 IPA、TrollStore TIPA 和越狱 IPA；均需符合对应设备环境的安装、签名要求。
+- **主页**　点搜索框开始输入，点右侧引擎名称切换搜索服务。书签、历史记录、下载和设置都在下方。
+- **标签总览**　按标题、域名和路径组合查找。用「重复页面」和「正在播放」筛选当前窗口里的标签。
+- **隐私**　普通和无痕窗口使用不同的主题色。地址栏可单独关闭在线搜索建议。
+- **资料库**　在设置中搜索「地址栏」「壁纸」或 JIT，在下载中按状态、文件名和来源网站筛选。
+
+[查看改版操作指南和测试范围](docs/CLIENT.md) · 以下正式版链接指向最近一次发布，改版分支的测试包见对应的 Actions 构建。
 
 **[下载正式版](https://github.com/xytxg/reynard-browser-zh/releases/latest)** · **[中文使用说明](README.zh-CN.md)** · **[本分支与上游差异](docs/FORK.md)** · **[更新日志](CHANGELOG.md)** · **[GitHub Actions](https://github.com/xytxg/reynard-browser-zh/actions)**
 
@@ -16,15 +18,17 @@
 
 ## English
 
-**Reynard Browser ZH** is an independent Simplified Chinese maintenance fork of [Reynard Browser](https://github.com/minh-ton/reynard-browser), an experimental Gecko-based web browser for iOS. This fork contributes localization, permission isolation, download and add-on package hardening, regression tests, and open-source iOS build automation. Its shipping builds target **iOS 13+**, with separate compilation checks against the **iOS 27 SDK**.
+**Reynard Browser ZH** is an independently maintained iOS client based on [Reynard Browser](https://github.com/minh-ton/reynard-browser). It combines the upstream Gecko port with a redesigned native start page, tab finder, searchable settings and download filters. The interface supports Simplified Chinese and English. Shipping builds target **iOS 13+**, with separate compilation checks against the **iOS 27 SDK**.
 
 - Download the [latest tagged release](https://github.com/xytxg/reynard-browser-zh/releases/latest) or inspect [Actions](https://github.com/xytxg/reynard-browser-zh/actions). Releases provide unsigned packages for compatible signing or sideloading methods.
 - Read the [Chinese installation guide](README.zh-CN.md) or the [bilingual fork notes](docs/FORK.md) for precise differences from upstream and current limitations.
 - All core browser architecture and Gecko port work originate with the upstream project; this fork preserves that attribution.
 
-Unlike other browsers on iOS that are forced to use Apple's **WebKit** engine (including Safari and all third-party browsers), Reynard uses **Gecko**. This is the same engine that powers the Firefox browser on desktop and Android devices.
+Reynard uses Firefox Gecko, which can receive engine updates independently of the iOS version. This is especially useful on older devices. Add-on support and JIT availability depend on the device and installation method.
 
-This project is mainly for users on older iOS versions who are stuck with an outdated version of WebKit. Because WebKit is bundled with the OS, these devices cannot receive engine updates and often fail to load modern websites. By using Gecko, which is kept up to date independently, Reynard allows these sites to work again. Users on newer iOS versions can also use the browser if they want an alternative to WebKit, including Firefox add-ons and other Gecko-exclusive features.
+### Upstream screenshots · 上游界面存档
+
+These images show the original upstream client. For the redesigned interface, see the [client guide](docs/CLIENT.md).
 
 <table>
   <tr>

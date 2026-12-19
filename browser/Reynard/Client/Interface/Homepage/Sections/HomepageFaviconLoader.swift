@@ -13,66 +13,35 @@ final class HomepageFaviconLoader {
     
     private let updateIcon: (UIImage?, UIColor?, Bool) -> Void
     private var representedURL: URL?
-    private var loadTask: Task<Void, Never>?
+    private var generation = 0
     
     init(_ updateIcon: @escaping (UIImage?, UIColor?, Bool) -> Void) {
         self.updateIcon = updateIcon
     }
     
-    deinit {
-        loadTask?.cancel()
-    }
-    
     func loadIcon(for url: URL) {
+        generation &+= 1
+        let request = generation
         representedURL = url
-        loadTask?.cancel()
-        loadTask = nil
-        
+
         if let bundledImage = UIImage(named: Self.bundledIconName(for: url)) {
             updateIcon(bundledImage, nil, false)
             return
         }
         
-        if let cachedPresentation = Self.faviconStore.cachedFaviconPresentation(for: url) {
-            updateIcon(cachedPresentation.image, nil, cachedPresentation.shouldInset)
-            return
-        }
-        
         applyFallbackIcon()
-        let loadingURL = url
-        loadTask = Task { [weak self] in
-            guard let self else {
-                return
-            }
-            
-            let loadedImage = await Self.faviconStore.favicon(for: loadingURL)
-            guard !Task.isCancelled else {
-                return
-            }
-            
-            await MainActor.run {
-                guard self.representedURL == loadingURL else {
-                    return
-                }
-                
-                guard let loadedImage else {
-                    self.applyFallbackIcon()
-                    return
-                }
-                
-                let presentation = Self.faviconStore.faviconPresentation(for: loadedImage)
-                self.updateIcon(presentation.image, nil, presentation.shouldInset)
-            }
+        Self.faviconStore.readCachedPresentation(for: url) { [weak self] presentation in
+            guard let self, self.generation == request, self.representedURL == url, let presentation else { return }
+            self.updateIcon(presentation.image, nil, presentation.shouldInset)
         }
     }
-    
+
     func reset() {
+        generation &+= 1
         representedURL = nil
-        loadTask?.cancel()
-        loadTask = nil
         applyFallbackIcon()
     }
-    
+
     private func applyFallbackIcon() {
         updateIcon(UIImage(named: Self.fallbackIconName), .secondaryLabel, false)
     }

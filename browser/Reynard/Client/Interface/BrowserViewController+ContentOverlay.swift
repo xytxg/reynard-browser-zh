@@ -93,16 +93,11 @@ extension BrowserViewController: SearchOverlayCoordinatorDelegate, HomepageOverl
         )
     }
     
-    func openSettingsFromHomepage() {
-        if browserLayout.interfaceIdiom == .pad,
-           browserLayout.chromeMode == .pad {
-            sidebarCoordinator.showSection(.settings)
-            return
-        }
-        
-        presentLibrary(initialSection: .settings)
+    func openLibraryFromHomepage(_ section: LibrarySection) {
+        guard presentedControllerInHierarchy == nil else { return }
+        presentLibrary(initialSection: section)
     }
-    
+
     func endHomepageEditing() {
         view.endEditing(true)
         requestContentKeyboardFocus()

@@ -16,7 +16,7 @@ protocol HomepageOverlayCoordinatorDelegate: AnyObject {
     // Homepage section actions
     func openURLFromHomepage(_ url: URL, disposition: TabOpenDisposition)
     func shareURLFromHomepage(_ url: URL, sourceView: UIView)
-    func openSettingsFromHomepage()
+    func openLibraryFromHomepage(_ section: LibrarySection)
     
     func endHomepageEditing()
     func updateHomepageLayout(animated: Bool, duration: TimeInterval)
@@ -437,10 +437,19 @@ extension HomepageOverlayCoordinator: HomepageSectionDelegate {
     }
     
     func homepageSectionDidSelectSettings(_ viewController: UIViewController) {
+        homepageDidSelectLibrary(.settings)
+    }
+
+    func homepageDidRequestSearch() {
+        browserChrome.addressBar.restoreEditingLayout()
+        _ = browserChrome.addressBar.becomeFirstResponder()
+    }
+
+    func homepageDidSelectLibrary(_ section: LibrarySection) {
         overlayCoordinator.clearAddressBarScrollDismissal(for: .homepage)
         browserChrome.addressBar.setEditingState(.inactive)
         delegate?.updateHomepageLayout(animated: true, duration: UX.layoutAnimationDuration)
-        delegate?.openSettingsFromHomepage()
+        delegate?.openLibraryFromHomepage(section)
         delegate?.endHomepageEditing()
     }
     

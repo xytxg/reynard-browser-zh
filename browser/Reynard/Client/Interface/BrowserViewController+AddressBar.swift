@@ -13,6 +13,7 @@ extension BrowserViewController: AddressBarDelegate, AddressBarGestureDelegate {
     
     func refreshAddressBar() {
         let selectedTab = tabManager.selectedTab
+        browserChrome.addressBar.setPrivateAppearance(tabManager.selectedTabMode == .private)
         let displayText: String?
         if case let .pending(text) = selectedTab?.state.displayState {
             displayText = text.trimmingCharacters(in: .whitespacesAndNewlines)

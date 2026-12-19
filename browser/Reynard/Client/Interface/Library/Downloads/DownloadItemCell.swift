@@ -62,7 +62,7 @@ final class DownloadItemCell: UITableViewCell {
         let view = UIProgressView(progressViewStyle: .default)
         view.translatesAutoresizingMaskIntoConstraints = false
         view.trackTintColor = .tertiarySystemFill
-        view.progressTintColor = .label
+        view.progressTintColor = BrowserStyle.accent
         view.isHidden = true
         return view
     }()

@@ -7,41 +7,17 @@
 
 import UIKit
 
-struct AdvancedSettingsSection {
-    enum Row: CaseIterable {
-        case developer
-        case compatibility
-    }
-    
-    var rowCount: Int {
-        return Row.allCases.count
-    }
-    
-    func cell(at index: Int) -> UITableViewCell {
-        guard Row.allCases.indices.contains(index) else {
-            return UITableViewCell()
-        }
-        
-        switch Row.allCases[index] {
-        case .developer:
-            return SettingsViewUtils.disclosureCell(title: NSLocalizedString("Developer", comment: ""))
-        case .compatibility:
-            return SettingsViewUtils.disclosureCell(title: NSLocalizedString("Compatibility", comment: ""))
-        }
-    }
-    
-    func selectRow(at index: Int, from viewController: UIViewController) {
-        guard Row.allCases.indices.contains(index) else {
-            return
-        }
-        
-        switch Row.allCases[index] {
-        case .developer:
-            let destination = DeveloperPreferencesViewController()
-            viewController.navigationController?.pushViewController(destination, animated: true)
-        case .compatibility:
-            let destination = CompatibilityPreferencesViewController()
-            viewController.navigationController?.pushViewController(destination, animated: true)
-        }
-    }
+enum AdvancedSettingsSection {
+    static let links: [SettingsLink] = [
+        SettingsLink(
+            NSLocalizedString("Compatibility", comment: ""),
+            "rectangle.on.rectangle", "兼容性 UA 用户代理 compatibility user agent",
+            destination: { CompatibilityPreferencesViewController() }
+        ),
+        SettingsLink(
+            NSLocalizedString("Developer", comment: ""),
+            "hammer", "开发者 调试 developer debug",
+            destination: { DeveloperPreferencesViewController() }
+        ),
+    ]
 }

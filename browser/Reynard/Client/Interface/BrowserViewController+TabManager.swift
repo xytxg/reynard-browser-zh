@@ -23,6 +23,7 @@ extension BrowserViewController: TabManagerDelegate {
             contentView.setTab(nil)
         }
         
+        browserChrome.updateTabCount(tabManager.activeTabs.count, isPrivate: tabManager.selectedTabMode == .private)
         refreshAddressBar()
         updateNavigationButtons()
         updatePageActionButtons()
@@ -53,6 +54,10 @@ extension BrowserViewController: TabManagerDelegate {
     }
     
     func tabManager(_ tabManager: TabManager, didSelect tab: Tab, previous previousTab: Tab?) {
+        if let previousTab, previousTab.isPrivate != tab.isPrivate, hasAddressBarEditingOrOverlays {
+            dismissAddressBarEditingAndOverlays()
+        }
+        browserChrome.updateTabCount(tabManager.activeTabs.count, isPrivate: tab.isPrivate)
         browserChrome.addressBar.clearKeyCommandHint()
         toolbarController.unlock(for: .pageNavigation)
         toolbarController.reset()
@@ -72,8 +77,8 @@ extension BrowserViewController: TabManagerDelegate {
         updatePageActionButtons()
         
         if !tabOverview.isPresented && !tabOverview.isTransitionRunning {
+            // setMode synchronizes both item lists and the toolbar in one pass.
             tabOverview.setMode(TabOverview.Mode(tabMode: tabManager.selectedTabMode), animated: false)
-            tabOverview.reloadTabs()
         }
         
         let animateTabBarVisibility = tabBar.visibility != targetTabBarVisibility
@@ -120,9 +125,11 @@ extension BrowserViewController: TabManagerDelegate {
     }
     
     func tabManager(_ tabManager: TabManager, didUpdate tab: Tab, reason: TabManagerUpdateReason) {
-        let changesTabOverviewCard = reason == .title || reason == .favicon || reason == .thumbnail
-        if changesTabOverviewCard, tabOverview.isPresented {
-            tabOverview.refreshTab(withID: tab.id)
+        switch reason {
+        case .title, .favicon, .thumbnail, .location:
+            tabOverview.refreshTab(tab)
+        default:
+            break
         }
         
         guard let index = tabManager.activeTabs.firstIndex(where: { $0 === tab }) else {
@@ -138,9 +145,6 @@ extension BrowserViewController: TabManagerDelegate {
             }
             
             tabBar.reloadTab(at: index)
-            if !tabOverview.isPresented {
-                tabOverview.reloadTabs()
-            }
             
         case .location:
             downloadsCoordinator.cancelConfirmations(for: tab)
@@ -160,9 +164,6 @@ extension BrowserViewController: TabManagerDelegate {
             
         case .favicon:
             tabBar.reloadTab(at: index)
-            if !tabOverview.isPresented {
-                tabOverview.reloadTabs()
-            }
             
         case .navigationState:
             if isSelectedTab {
@@ -199,9 +200,7 @@ extension BrowserViewController: TabManagerDelegate {
             }
             
         case .thumbnail:
-            if !tabOverview.isPresented {
-                tabOverview.refreshTab(withID: tab.id)
-            }
+            break
             
         case .restorationThumbnail:
             if isSelectedTab {

@@ -595,6 +595,11 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         topToolbar.updateDownload(summary)
     }
     
+    func updateTabCount(_ count: Int, isPrivate: Bool) {
+        topToolbar.updateTabCount(count, isPrivate: isPrivate)
+        bottomToolbar.updateTabCount(count, isPrivate: isPrivate)
+    }
+
     func setMenuButtonIndicatesUpdate(_ hasUpdate: Bool) {
         topToolbar.setMenuButtonIndicatesUpdate(hasUpdate)
         bottomToolbar.setMenuButtonIndicatesUpdate(hasUpdate)

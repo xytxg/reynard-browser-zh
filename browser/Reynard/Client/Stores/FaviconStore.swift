@@ -113,7 +113,20 @@ final class FaviconStore {
         options: []
     )
     
-    private var activeRequests: [String: Task<UIImage?, Never>] = [:]
+    private struct Request {
+        let id: UUID
+        let task: Task<UIImage?, Never>
+    }
+
+    private var activeRequests: [String: Request] = [:]
+    // All metadata and image access below is serialized by stateQueue.
+    private var lastPrunedDay: Date?
+    private let memoryImages: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 96
+        cache.totalCostLimit = 8 * 1024 * 1024
+        return cache
+    }()
     
     // MARK: - Lifecycle
     
@@ -155,6 +168,13 @@ final class FaviconStore {
     
     // MARK: - Favicons
     
+    func readCachedFavicon(for url: URL, completion: @escaping (UIImage?) -> Void) {
+        stateQueue.async { [weak self] in
+            let image = self?.cachedAssociationImageLocked(for: url, now: Date())?.image
+            DispatchQueue.main.async { completion(image) }
+        }
+    }
+
     func cachedFavicon(for pageURL: URL) -> UIImage? {
         stateQueue.sync {
             cachedAssociationImageLocked(for: pageURL, now: Date())?.image
@@ -169,31 +189,21 @@ final class FaviconStore {
         return cachedFavicon(for: pageURL)
     }
     
-    func cachedFaviconPresentation(for pageURL: URL) -> FaviconPresentation? {
-        stateQueue.sync {
-            guard let cached = cachedAssociationImageLocked(for: pageURL, now: Date()) else {
-                return nil
+    func readCachedPresentation(for pageURL: URL, completion: @escaping (FaviconPresentation?) -> Void) {
+        stateQueue.async { [weak self] in
+            guard let self, let cached = self.cachedAssociationImageLocked(for: pageURL, now: Date()) else {
+                DispatchQueue.main.async { completion(nil) }
+                return
             }
-            
-            let analysisResult = transparencyAnalysisResultLocked(
-                for: cached.image,
-                imageKey: cached.association.imageKey
-            )
-            return FaviconPresentation(
+            let analysis = self.transparencyAnalysisResultLocked(for: cached.image, imageKey: cached.association.imageKey)
+            let presentation = FaviconPresentation(
                 image: cached.image,
-                shouldInset: Self.shouldInsetIcon(forTransparencyAnalysisResult: analysisResult)
+                shouldInset: Self.shouldInsetIcon(forTransparencyAnalysisResult: analysis)
             )
+            DispatchQueue.main.async { completion(presentation) }
         }
     }
-    
-    func faviconPresentation(for image: UIImage) -> FaviconPresentation {
-        let analysisResult = Self.transparencyAnalysisResult(for: image)
-        return FaviconPresentation(
-            image: image,
-            shouldInset: Self.shouldInsetIcon(forTransparencyAnalysisResult: analysisResult)
-        )
-    }
-    
+
     func favicon(for pageURL: URL) async -> UIImage? {
         guard URLUtils.isWebURL(pageURL) else {
             return nil
@@ -206,9 +216,10 @@ final class FaviconStore {
         let requestKey = requestScopeKey(for: pageURL)
         let task = stateQueue.sync { () -> Task<UIImage?, Never> in
             if let activeRequest = activeRequests[requestKey] {
-                return activeRequest
+                return activeRequest.task
             }
             
+            let id = UUID()
             let newTask = Task<UIImage?, Never>(priority: .utility) { [weak self] in
                 guard let self else {
                     return nil
@@ -216,11 +227,14 @@ final class FaviconStore {
                 
                 let image = await self.fetchAndCacheFavicon(for: pageURL)
                 self.stateQueue.async {
-                    self.activeRequests[requestKey] = nil
+                    // A cancelled request can finish after a replacement started.
+                    if self.activeRequests[requestKey]?.id == id {
+                        self.activeRequests[requestKey] = nil
+                    }
                 }
                 return image
             }
-            activeRequests[requestKey] = newTask
+            activeRequests[requestKey] = Request(id: id, task: newTask)
             return newTask
         }
         return await task.value
@@ -243,9 +257,10 @@ final class FaviconStore {
     
     func clearCache() {
         stateQueue.async {
-            self.activeRequests.values.forEach { $0.cancel() }
+            self.activeRequests.values.forEach { $0.task.cancel() }
             self.activeRequests.removeAll()
             
+            self.memoryImages.removeAllObjects()
             let imageKeys = self.fetchImageKeysLocked()
             _ = self.executeLocked(
                 """
@@ -266,7 +281,7 @@ final class FaviconStore {
 
     func cancelOutstandingRequests() {
         stateQueue.async {
-            self.activeRequests.values.forEach { $0.cancel() }
+            self.activeRequests.values.forEach { $0.task.cancel() }
             self.activeRequests.removeAll()
         }
     }
@@ -567,7 +582,11 @@ final class FaviconStore {
         let transparencyAnalysisResult = Self.transparencyAnalysisResult(for: remoteImage.image)
         
         if !fileManager.fileExists(atPath: imageURL.path) {
-            try? remoteImage.data.write(to: imageURL, options: .atomic)
+            do {
+                try remoteImage.data.write(to: imageURL, options: .atomic)
+            } catch {
+                return
+            }
         }
         
         let scopeKey = faviconScopeKey(for: pageURL, iconURL: remoteImage.url)
@@ -595,13 +614,14 @@ final class FaviconStore {
     // MARK: - Cache Maintenance
     
     private func pruneExpiredEntriesLocked(now: Date) {
-        let imageKeysBeforePruning = Set(fetchImageKeysLocked())
         let startOfToday = Calendar.current.startOfDay(for: now)
+        guard database != nil, startOfToday != lastPrunedDay else { return }
+        let imageKeysBeforePruning = Set(fetchImageKeysLocked())
         let cutoff = (Calendar.current.date(byAdding: .day, value: 1 - Self.expirationDays, to: startOfToday) ?? startOfToday).timeIntervalSince1970
         
-        _ = deleteExpiredAssociationsLocked(cutoff: cutoff)
-        _ = deleteExpiredImagesLocked(cutoff: cutoff)
-        _ = executeLocked(
+        guard deleteExpiredAssociationsLocked(cutoff: cutoff),
+              deleteExpiredImagesLocked(cutoff: cutoff),
+              executeLocked(
             """
             DELETE FROM favicon_images
             WHERE image_key NOT IN (
@@ -609,10 +629,12 @@ final class FaviconStore {
                 FROM favicon_associations
             );
             """
-        )
-        
+        ) else { return }
+        lastPrunedDay = startOfToday
+
         let imageKeysAfterPruning = Set(fetchImageKeysLocked())
         for imageKey in imageKeysBeforePruning where !imageKeysAfterPruning.contains(imageKey) {
+            memoryImages.removeObject(forKey: imageKey as NSString)
             let imageURL = imageFileURL(for: imageKey)
             if fileManager.fileExists(atPath: imageURL.path) {
                 try? fileManager.removeItem(at: imageURL)
@@ -681,16 +703,21 @@ final class FaviconStore {
     }
     
     private func loadImageLocked(for imageKey: String) -> UIImage? {
+        if let cached = memoryImages.object(forKey: imageKey as NSString) { return cached }
         let imageURL = imageFileURL(for: imageKey)
-        guard let data = try? Data(contentsOf: imageURL),
-              let image = UIImage(data: data) else {
+        guard let data = try? Data(contentsOf: imageURL), data.count <= Self.maxImageBytes,
+              let image = decodedImage(from: data) else {
             removeImageLocked(imageKey)
             return nil
         }
+        if let cg = image.cgImage {
+            memoryImages.setObject(image, forKey: imageKey as NSString, cost: cg.bytesPerRow * cg.height)
+        }
         return image
     }
-    
+
     private func removeImageLocked(_ imageKey: String) {
+        memoryImages.removeObject(forKey: imageKey as NSString)
         guard let statement = prepareStatementLocked(
             "DELETE FROM favicon_images WHERE image_key = ?;"
         ) else {
@@ -1107,7 +1134,17 @@ final class FaviconStore {
               width <= Self.maxImagePixelCount / height else {
             return nil
         }
-        return UIImage(data: data)
+        // Keep original bytes on disk. UI consumers need at most a 3x home tile.
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: min(256, max(width, height)),
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            return nil
+        }
+        return UIImage(cgImage: thumbnail)
     }
     
     private func data(

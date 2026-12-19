@@ -12,7 +12,7 @@ final class FrequentlyVisitedSectionViewController: UIViewController {
         static let horizontalInset: CGFloat = 2
         static let titleTopSpacing: CGFloat = 16
         static let titleBottomSpacing: CGFloat = 14
-        static let titleFontSize: CGFloat = 22
+        static let titleFontSize: CGFloat = 20
         static let cardWidth: CGFloat = 150
         static let cardHeight: CGFloat = 120
         static let cardSpacing: CGFloat = 16
@@ -32,12 +32,13 @@ final class FrequentlyVisitedSectionViewController: UIViewController {
         }
     }
     
-    private static let titleFont = UIFontMetrics(forTextStyle: .title2).scaledFont(
-        for: .systemFont(ofSize: UX.titleFontSize, weight: .bold)
-    )
+    private static let titleFont = BrowserStyle.heading(UX.titleFontSize)
     
     weak var delegate: HomepageSectionDelegate?
     
+    private let allowNetwork: Bool
+    private var reloadVersion = 0
+    private var didLoadSites = false
     private let historyStore: HistoryStore
     private let metadataStore: SiteMetadataStore
     private var contentMode: HomepageContentMode = .embeddedNarrow
@@ -75,7 +76,8 @@ final class FrequentlyVisitedSectionViewController: UIViewController {
     
     // MARK: - Lifecycle
     
-    init(historyStore: HistoryStore = .shared, metadataStore: SiteMetadataStore = .shared) {
+    init(allowNetwork: Bool, historyStore: HistoryStore = .shared, metadataStore: SiteMetadataStore = .shared) {
+        self.allowNetwork = allowNetwork
         self.historyStore = historyStore
         self.metadataStore = metadataStore
         super.init(nibName: nil, bundle: nil)
@@ -96,6 +98,7 @@ final class FrequentlyVisitedSectionViewController: UIViewController {
         configureHierarchy()
         configureConstraints()
         observeChanges()
+        view.isHidden = true
         reloadSites()
     }
     
@@ -171,10 +174,23 @@ final class FrequentlyVisitedSectionViewController: UIViewController {
     }
     
     private func reloadSites() {
-        sites = historyStore.frequentSites(
-            limit: Prefs.HomepageSettings.frequentlyVisitedSiteCount,
-            minVisitCount: 3
-        ).items
+        reloadVersion &+= 1
+        let version = reloadVersion
+        let limit = Prefs.HomepageSettings.frequentlyVisitedSiteCount
+        DispatchQueue.global(qos: .userInitiated).async { [weak self, historyStore] in
+            let results = historyStore.frequentSites(limit: limit, minVisitCount: 3).items
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.reloadVersion == version else { return }
+                self.applySites(results)
+            }
+        }
+    }
+
+    private func applySites(_ results: [HistorySiteSnapshot]) {
+        let previous = sites
+        sites = results
+        guard !didLoadSites || !previous.elementsEqual(results, by: { $0.url == $1.url && $0.title == $1.title }) else { return }
+        didLoadSites = true
         let retainedURLs = Set(sites.map(\.url))
         metadataStatesByURL = metadataStatesByURL.filter { url, state in
             if retainedURLs.contains(url) {
@@ -185,8 +201,8 @@ final class FrequentlyVisitedSectionViewController: UIViewController {
             return false
         }
         
-        metadataStore.prune(keeping: sites.map(\.url))
-        reloadCardViews()
+        if allowNetwork { metadataStore.prune(keeping: sites.map(\.url)) }
+        reloadCardViews(previous: previous)
         view.isHidden = sites.isEmpty
     }
     
@@ -205,11 +221,6 @@ final class FrequentlyVisitedSectionViewController: UIViewController {
             return metadata
         }
         
-        if let cachedMetadata = metadataStore.cachedMetadata(for: site.url) {
-            metadataStatesByURL[site.url] = .loaded(cachedMetadata)
-            return cachedMetadata
-        }
-        
         loadMetadata(for: site.url)
         return nil
     }
@@ -219,30 +230,20 @@ final class FrequentlyVisitedSectionViewController: UIViewController {
             return
         }
         
-        let task = Task { [weak self] in
-            guard let self else {
+        let task = Task { @MainActor [weak self, metadataStore, allowNetwork] in
+            guard !Task.isCancelled else { return }
+            let metadata = await metadataStore.metadata(for: url, allowNetwork: allowNetwork)
+            guard let self, !Task.isCancelled else { return }
+            guard let metadata,
+                  let index = self.sites.firstIndex(where: { $0.url == url }),
+                  self.cardViews.indices.contains(index) else {
+                self.metadataStatesByURL[url] = nil
                 return
             }
-            
-            let metadata = await self.metadataStore.metadata(for: url)
-            guard !Task.isCancelled else {
-                return
-            }
-            
-            await MainActor.run {
-                guard let metadata,
-                      self.sites.contains(where: { $0.url == url }) else {
-                    self.metadataStatesByURL[url] = nil
-                    return
-                }
-                
-                self.metadataStatesByURL[url] = .loaded(metadata)
-                if let index = self.sites.firstIndex(where: { $0.url == url }) {
-                    self.cardViews[index].configure(site: self.sites[index], metadata: metadata)
-                }
-            }
+            self.metadataStatesByURL[url] = .loaded(metadata)
+            self.cardViews[index].configure(site: self.sites[index], metadata: metadata)
         }
-        
+
         metadataStatesByURL[url] = .loading(task)
     }
     
@@ -252,29 +253,30 @@ final class FrequentlyVisitedSectionViewController: UIViewController {
     
     // MARK: - Layout
     
-    private func reloadCardViews() {
-        for cardView in cardViews {
-            cardView.removeFromSuperview()
+    private func reloadCardViews(previous: [HistorySiteSnapshot]) {
+        while cardViews.count > sites.count {
+            cardViews.removeLast().removeFromSuperview()
         }
-        
-        cardViews = sites.enumerated().map { index, site in
-            let cardView = FrequentlyVisitedSiteCardView()
-            cardView.translatesAutoresizingMaskIntoConstraints = false
-            cardView.tag = index
-            cardView.configure(site: site, metadata: metadata(for: site))
-            cardView.addTarget(self, action: #selector(handleCardTap(_:)), for: .touchUpInside)
-            cardView.addInteraction(UIContextMenuInteraction(delegate: self))
-            cardStackView.addArrangedSubview(cardView)
-            
-            NSLayoutConstraint.activate([
-                cardView.widthAnchor.constraint(equalToConstant: UX.cardWidth),
-                cardView.heightAnchor.constraint(equalToConstant: UX.cardHeight),
-            ])
-            
-            return cardView
+        for (index, site) in sites.enumerated() {
+            if !cardViews.indices.contains(index) {
+                let card = FrequentlyVisitedSiteCardView()
+                card.tag = index
+                card.translatesAutoresizingMaskIntoConstraints = false
+                card.addTarget(self, action: #selector(handleCardTap(_:)), for: .touchUpInside)
+                card.addInteraction(UIContextMenuInteraction(delegate: self))
+                cardStackView.addArrangedSubview(card)
+                NSLayoutConstraint.activate([
+                    card.widthAnchor.constraint(equalToConstant: UX.cardWidth),
+                    card.heightAnchor.constraint(equalToConstant: UX.cardHeight),
+                ])
+                cardViews.append(card)
+            }
+            if previous.indices.contains(index), previous[index].url == site.url,
+               previous[index].title == site.title { continue }
+            cardViews[index].configure(site: site, metadata: metadata(for: site))
         }
     }
-    
+
     // MARK: - Actions
     
     @objc private func handleCardTap(_ sender: FrequentlyVisitedSiteCardView) {

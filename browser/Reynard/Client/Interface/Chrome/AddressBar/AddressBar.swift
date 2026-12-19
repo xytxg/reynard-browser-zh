@@ -41,7 +41,7 @@ final class AddressBar: UIView {
         static let addressBarTextFontSize: CGFloat = 17
         static let addressBarDismissButtonAnimationDuration: TimeInterval = 0.2
         static let addressBarAudioButtonAnimationDuration: TimeInterval = 0.18
-        static let addressBarBackgroundShadowOpacity: Float = 0.18
+        static let addressBarBackgroundShadowOpacity: Float = 0.11
         static let addressBarBackgroundShadowRadius: CGFloat = 14
         static let addressBarBackgroundShadowOffset = CGSize(width: 0, height: 2)
         static let borderWidth: CGFloat = 0.5
@@ -57,7 +57,7 @@ final class AddressBar: UIView {
         case composing
     }
     
-    enum LoadingState {
+    enum LoadingState: Equatable {
         case idle
         case loading(progress: Float)
     }
@@ -93,6 +93,15 @@ final class AddressBar: UIView {
         case muted
     }
     
+    private struct ButtonLayout: Equatable {
+        let leading: Bool
+        let trailing: Bool
+        let audio: Bool
+    }
+
+    private var appliedLayout: ButtonLayout?
+    private var modeTint = BrowserStyle.accent
+
     private struct RenderModel {
         let content: ContentState
         let leadingButton: LeadingButtonState
@@ -272,7 +281,7 @@ final class AddressBar: UIView {
     private let progressView: UIProgressView = {
         let view = UIProgressView(progressViewStyle: .default)
         view.translatesAutoresizingMaskIntoConstraints = false
-        view.progressTintColor = .label
+        view.progressTintColor = BrowserStyle.accent
         view.trackTintColor = .clear
         view.isHidden = true
         return view
@@ -451,7 +460,9 @@ final class AddressBar: UIView {
     }
     
     func updateAudioButton(isVisible: Bool, isMuted: Bool) {
-        audioButtonState = isVisible ? (isMuted ? .muted : .playing) : .hidden
+        let next: SecondaryTrailingButtonState = isVisible ? (isMuted ? .muted : .playing) : .hidden
+        guard next != audioButtonState else { return }
+        audioButtonState = next
         applyState()
     }
     
@@ -527,6 +538,8 @@ final class AddressBar: UIView {
     
     // MARK: - Text And Autocomplete
     
+    var hasMarkedText: Bool { textField.markedTextRange != nil }
+
     private var editingText: String? {
         return textField.text
     }
@@ -547,7 +560,7 @@ final class AddressBar: UIView {
     }
     
     func applySearchAutocomplete(query: String, result: UserDataSearchResult?, topDomain: String?) {
-        guard isEditingText else {
+        guard isEditingText, !hasMarkedText else {
             clearAutocomplete()
             return
         }
@@ -597,8 +610,16 @@ final class AddressBar: UIView {
     // MARK: - Loading And Menu
     
     func setLoadingProgress(_ progress: Float, isLoading: Bool) {
-        loadingState = isLoading ? .loading(progress: progress) : .idle
-        applyState()
+        let normalized = progress.isFinite ? min(1, max(0, progress)) : 0
+        let next: LoadingState = isLoading ? .loading(progress: normalized) : .idle
+        guard next != loadingState else { return }
+        let previous = loadingState
+        loadingState = next
+        if case .loading = previous, isLoading {
+            applyLoadingState()
+        } else {
+            applyState()
+        }
     }
     
     func performAfterMenuDismissal(_ action: @escaping () -> Void) {
@@ -636,11 +657,20 @@ final class AddressBar: UIView {
         addressBarBackground.layer.masksToBounds = false
     }
 
+    func setPrivateAppearance(_ isPrivate: Bool) {
+        let accent = BrowserStyle.tint(isPrivate: isPrivate)
+        guard modeTint !== accent else { return }
+        modeTint = accent
+        progressView.progressTintColor = accent
+        updateBorderColor()
+    }
+
     private func updateBorderColor() {
-        addressBarBorder.layer.borderColor = UIColor.separator
-            .withAlphaComponent(0.2)
-            .resolvedColor(with: traitCollection)
-            .cgColor
+        let editing = editingState != .inactive
+        let color = editing ? modeTint : UIColor.separator
+        addressBarBorder.layer.borderWidth = editing ? 1.5 : UX.borderWidth
+        addressBarBorder.layer.borderColor = color.resolvedColor(with: traitCollection)
+            .withAlphaComponent(editing ? 0.8 : 0.2).cgColor
     }
     
     private func configureHierarchy() {
@@ -768,6 +798,7 @@ final class AddressBar: UIView {
     // MARK: - State Rendering
     
     private func applyState() {
+        updateBorderColor()
         applyRenderModel(resolveRenderModel())
         applyLoadingState()
         addressBarBackground.layer.shadowOpacity = UX.addressBarBackgroundShadowOpacity
@@ -842,6 +873,11 @@ final class AddressBar: UIView {
         let showsLeadingButton = model.leadingButton != .hidden
         let showsTrailingButton = model.trailingButton != .hidden
         let showsSecondaryTrailingButton = model.secondaryTrailingButton != .hidden
+        let layout = ButtonLayout(
+            leading: showsLeadingButton, trailing: showsTrailingButton, audio: showsSecondaryTrailingButton
+        )
+        guard layout != appliedLayout else { return }
+        appliedLayout = layout
         
         NSLayoutConstraint.deactivate([
             secondaryTrailingButtonToButtonConstraint,
@@ -1232,7 +1268,7 @@ final class AddressBar: UIView {
             string: text,
             attributes: [
                 .foregroundColor: UIColor.label,
-                .backgroundColor: UIColor.systemGray4
+                .backgroundColor: modeTint.withAlphaComponent(0.16)
             ]
         )
         autocompleteLabel.attributedText = attributedText
@@ -1250,19 +1286,19 @@ final class AddressBar: UIView {
         let queryAttributes: [NSAttributedString.Key: Any] = [.foregroundColor: UIColor.label]
         let completionAttributes: [NSAttributedString.Key: Any] = [
             .foregroundColor: UIColor.label,
-            .backgroundColor: UIColor.systemGray4
+            .backgroundColor: modeTint.withAlphaComponent(0.16)
         ]
         let suffixAttributes: [NSAttributedString.Key: Any] = [
-            .foregroundColor: UIColor.systemBlue,
-            .backgroundColor: UIColor.systemGray4
+            .foregroundColor: modeTint,
+            .backgroundColor: modeTint.withAlphaComponent(0.16)
         ]
         
-        if title.hasPrefix(query) {
+        if let prefix = title.range(of: query, options: [.caseInsensitive, .anchored]) {
             let attributed = NSMutableAttributedString(
-                string: String(title.prefix(query.count)),
+                string: query,
                 attributes: queryAttributes
             )
-            let completion = String(title.dropFirst(query.count))
+            let completion = String(title[prefix.upperBound...])
             if !completion.isEmpty {
                 attributed.append(NSAttributedString(string: completion, attributes: completionAttributes))
             }
@@ -1313,7 +1349,7 @@ final class AddressBar: UIView {
             string: String(domain.dropFirst(query.count)),
             attributes: [
                 .foregroundColor: UIColor.label,
-                .backgroundColor: UIColor.systemGray4
+                .backgroundColor: modeTint.withAlphaComponent(0.16)
             ]
         ))
         return (attributed, domain, domain)
@@ -1551,6 +1587,7 @@ extension AddressBar: UITextFieldDelegate {
     }
     
     private func submitTextField() -> Bool {
+        guard !hasMarkedText else { return false }
         if searchDelegate?.addressBarDidRequestSubmitSelectedSuggestion(self) == true {
             return true
         }

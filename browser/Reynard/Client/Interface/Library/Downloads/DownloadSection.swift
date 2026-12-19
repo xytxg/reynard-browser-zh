@@ -30,10 +30,10 @@ extension DownloadSection {
         var monthlyItems: [DateComponents: [DownloadItemSnapshot]] = [:]
         let calendar = Calendar.current
         let now = Date()
+        let startOfToday = calendar.startOfDay(for: now)
         
         for item in items {
             let startOfItemDay = calendar.startOfDay(for: item.addedAt)
-            let startOfToday = calendar.startOfDay(for: now)
             let dayDifference = calendar.dateComponents([.day], from: startOfItemDay, to: startOfToday).day ?? 0
             
             switch dayDifference {

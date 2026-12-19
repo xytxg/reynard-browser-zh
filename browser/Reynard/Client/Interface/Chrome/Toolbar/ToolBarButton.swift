@@ -34,7 +34,7 @@ final class ToolbarButton: UIButton {
         let view = UIImageView()
         view.translatesAutoresizingMaskIntoConstraints = false
         view.contentMode = .scaleAspectFit
-        view.tintColor = .label
+        view.tintColor = BrowserStyle.accent
         view.clipsToBounds = false
         view.isHidden = true
         return view
@@ -52,7 +52,7 @@ final class ToolbarButton: UIButton {
     private lazy var downloadProgressFillView: UIView = {
         let view = UIView()
         view.translatesAutoresizingMaskIntoConstraints = false
-        view.backgroundColor = .label
+        view.backgroundColor = BrowserStyle.accent
         view.layer.cornerRadius = UX.downloadProgressTrackCornerRadius
         view.isHidden = true
         return view
@@ -60,6 +60,27 @@ final class ToolbarButton: UIButton {
     
     private lazy var downloadProgressFillWidthConstraint = downloadProgressFillView.widthAnchor.constraint(equalToConstant: 0)
     
+    private lazy var tabBadge: UILabel = {
+        let label = UILabel()
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.textAlignment = .center
+        label.font = .monospacedDigitSystemFont(ofSize: 13, weight: .bold)
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.65
+        label.isAccessibilityElement = false
+        label.layer.cornerCurve = .continuous
+        label.layer.cornerRadius = 8
+        label.layer.masksToBounds = true
+        addSubview(label)
+        NSLayoutConstraint.activate([
+            label.centerXAnchor.constraint(equalTo: centerXAnchor),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+            label.widthAnchor.constraint(equalToConstant: 27),
+            label.heightAnchor.constraint(equalToConstant: 24),
+        ])
+        return label
+    }()
+
     let toolbarButtonType: ButtonType
     private(set) var isShowingDownloads = false
     
@@ -116,6 +137,16 @@ final class ToolbarButton: UIButton {
     
     // MARK: - Updates
     
+    func applyTabCount(_ count: Int, isPrivate: Bool) {
+        guard toolbarButtonType == .item(.tabOverview) else { return }
+        let accent = BrowserStyle.tint(isPrivate: isPrivate)
+        tabBadge.text = count > 99 ? "99+" : String(count)
+        tabBadge.backgroundColor = accent
+        tabBadge.textColor = .systemBackground
+        accessibilityLabel = isPrivate ? NSLocalizedString("Private Browsing", comment: "") : ToolbarItem.tabOverview.title
+        accessibilityValue = String.localizedStringWithFormat(NSLocalizedString("%d Tabs", comment: "Tab count"), count)
+    }
+
     func applyDownloadSummary(_ summary: DownloadStoreSummary) {
         guard toolbarButtonType == .item(.downloads) else {
             return
@@ -129,12 +160,14 @@ final class ToolbarButton: UIButton {
             }
         }
         
-        let progress = min(max(CGFloat(summary.aggregateProgress), 0), 1)
+        let progress = summary.aggregateProgress.isFinite ? min(max(CGFloat(summary.aggregateProgress), 0), 1) : 0
         let showsProgress = summary.activeCount > 0
         downloadProgressTrackView.isHidden = !showsProgress
         downloadProgressFillView.isHidden = !showsProgress
         downloadProgressFillWidthConstraint.constant = UX.downloadProgressTrackWidth * progress
         accessibilityLabel = NSLocalizedString("Downloads", comment: "")
+        accessibilityValue = showsProgress
+            ? NumberFormatter.localizedString(from: NSNumber(value: Double(progress)), number: .percent) : nil
     }
     
     // MARK: - View Setup
@@ -147,6 +180,11 @@ final class ToolbarButton: UIButton {
     }
     
     private func configureImage() {
+        if case let .item(item) = toolbarButtonType { accessibilityLabel = item.title }
+        if toolbarButtonType == .item(.tabOverview) {
+            applyTabCount(0, isPrivate: false)
+            return
+        }
         guard toolbarButtonType != .item(.downloads) else {
             return
         }
@@ -211,6 +249,7 @@ final class ToolbarButton: UIButton {
     }
     
     private func playDownloadBounceAnimation() {
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
         if #available(iOS 17.0, *) {
             downloadIconView.addSymbolEffect(.bounce)
         }

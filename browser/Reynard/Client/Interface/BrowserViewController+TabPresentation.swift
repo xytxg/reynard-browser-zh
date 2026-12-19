@@ -97,6 +97,26 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
         clearTabsOlderThan(age)
     }
     
+    func tabOverviewDidRequestSearch(_ tabOverview: TabOverview) {
+        guard tabOverview.isPresented, !tabOverview.isTransitionRunning,
+              presentedControllerInHierarchy == nil else { return }
+        let mode = tabOverview.mode.tabMode
+        let entries = tabManager.tabs(for: mode).map {
+            TabDirectory.Entry(id: $0.id, title: $0.title, address: $0.url,
+                               isPlaying: $0.state.isPlayingAudio, selectionOrder: $0.state.selectionOrder)
+        }
+        let finder = TabFinderViewController(
+            directory: TabDirectory(entries), selectedID: tabManager.selectedTab?.id, isPrivate: mode == .private
+        ) { [weak self] id in
+            // The list may have been reordered or a tab moved to another window.
+            guard let self, self.tabOverview.isPresented, self.tabOverview.mode.tabMode == mode,
+                  self.tabManager.tabs(for: mode).contains(where: { $0.id == id }),
+                  let target = self.tabOverview.items.first(where: { $0.tabID == id }) else { return }
+            self.tabOverview.dismiss(with: target)
+        }
+        presentContentModal(finder)
+    }
+
     func tabOverviewDidRequestNewTab(_ tabOverview: TabOverview) {
         createNewTab()
     }
@@ -261,12 +281,8 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
     }
     
     private func clearTabsForCurrentOverviewMode() {
+        guard tabOverview.isPresented, !tabOverview.isTransitionRunning else { return }
         tabBar.setPendingExpansion(to: nil)
-        
-        guard tabOverview.isPresented else {
-            tabManager.removeAllTabs(mode: nil)
-            return
-        }
         
         let mode = tabOverview.mode.tabMode
         guard mode == .regular else {
@@ -283,7 +299,8 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
     }
     
     private func clearTabsOlderThan(_ age: TabOverviewClearTabsMenu.Age) {
-        guard let cutoffDate = age.cutoffDate() else {
+        guard tabOverview.isPresented, !tabOverview.isTransitionRunning,
+              let cutoffDate = age.cutoffDate() else {
             return
         }
         

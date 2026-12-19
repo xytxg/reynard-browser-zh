@@ -17,7 +17,7 @@ class SuggestionCell: UITableViewCell {
     let highlightView: UIView = {
         let view = UIView()
         view.translatesAutoresizingMaskIntoConstraints = false
-        view.backgroundColor = .secondarySystemBackground
+        view.backgroundColor = BrowserStyle.accent.withAlphaComponent(0.11)
         view.isHidden = true
         view.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: UX.highlightContentInset, bottom: 0, trailing: UX.highlightContentInset)
         view.layer.cornerCurve = .continuous
@@ -73,7 +73,7 @@ final class SearchSuggestionCell: SuggestionCell {
         let imageView = UIImageView()
         imageView.translatesAutoresizingMaskIntoConstraints = false
         imageView.contentMode = .scaleAspectFit
-        imageView.tintColor = .label
+        imageView.tintColor = BrowserStyle.accent
         return imageView
     }()
     
@@ -171,34 +171,12 @@ final class SearchSuggestionCell: SuggestionCell {
             )
         }
         
-        let sharedLength = zip(suggestion, normalizedQuery).prefix { left, right in
-            String(left).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-            == String(right).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-        }.count
-        let attributed = NSMutableAttributedString()
-        if sharedLength > 0 {
-            let sharedPrefix = String(suggestion.prefix(sharedLength))
-            attributed.append(NSAttributedString(
-                string: sharedPrefix,
-                attributes: [.foregroundColor: UIColor.label]
-            ))
+        let text = NSMutableAttributedString(
+            string: suggestion, attributes: [.foregroundColor: UIColor.secondaryLabel]
+        )
+        if let match = suggestion.range(of: normalizedQuery, options: [.caseInsensitive, .diacriticInsensitive]) {
+            text.addAttribute(.foregroundColor, value: UIColor.label, range: NSRange(match, in: suggestion))
         }
-        
-        let suffix = String(suggestion.dropFirst(sharedLength))
-        if !suffix.isEmpty {
-            attributed.append(NSAttributedString(
-                string: suffix,
-                attributes: [.foregroundColor: UIColor.secondaryLabel]
-            ))
-        }
-        
-        if attributed.length == 0 {
-            return NSAttributedString(
-                string: suggestion,
-                attributes: [.foregroundColor: UIColor.secondaryLabel]
-            )
-        }
-        
-        return attributed
+        return text
     }
 }

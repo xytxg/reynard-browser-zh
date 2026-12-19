@@ -12,8 +12,8 @@ final class TabOverviewItemView: UIView {
         static let titlePadding = UIEdgeInsets(top: 4, left: 0, bottom: 10, right: 0)
         static let shadowRadius: CGFloat = 8
         static let shadowOffset = CGSize(width: 0, height: 1)
-        static let cornerButtonInset: CGFloat = 15
-        static let closeButtonSideLength: CGFloat = 22
+        static let cornerButtonInset: CGFloat = 18
+        static let closeButtonSideLength: CGFloat = 26
         static let closeButtonMinimumTouchLength: CGFloat = 60
         static let closeButtonSymbolPointSize: CGFloat = 12
         static let closeButtonBackgroundAlpha: CGFloat = 0.85
@@ -169,10 +169,13 @@ final class TabOverviewItemView: UIView {
     // MARK: - Content
     
     func configure(with tab: Tab) {
-        let isHomepage = tab.title.isEmpty
-        titleLabel.text = isHomepage ? NSLocalizedString("Homepage", comment: "") : tab.title
+        let isHomepage = tab.displayedURL == nil
+        let fallback = URLUtils.webURL(from: tab.displayedURL)?.host ?? NSLocalizedString("Untitled", comment: "")
+        titleLabel.text = isHomepage ? NSLocalizedString("Homepage", comment: "") : (tab.title.isEmpty ? fallback : tab.title)
+        closeButton.accessibilityLabel = NSLocalizedString("Close Tab", comment: "")
+        closeButton.accessibilityValue = titleLabel.text
         faviconImageView.image = tab.favicon ?? (isHomepage ? Self.homepageFaviconImage : Self.fallbackFaviconImage)
-        faviconImageView.tintColor = .secondaryLabel
+        faviconImageView.tintColor = BrowserStyle.tint(isPrivate: tab.isPrivate)
         snapshotImageContentView.image = tab.thumbnail
         placeholderView.isHidden = tab.thumbnail != nil
         setNeedsLayout()
