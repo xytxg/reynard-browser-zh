@@ -53,6 +53,18 @@ trap 'rm -rf "$TEST_DIR"' EXIT
 
 "$TEST_DIR/BrowserUpdatePolicyTests"
 
+CLIENT="$ROOT_DIR/browser/Reynard/Client"
+"${SWIFTC[@]}" \
+    "$CLIENT/Shared/URLUtils.swift" \
+    "$CLIENT/Search/"{SearchInput,SearchEngines,SearchRanking,UserDataSearch,TopDomainCompletion}.swift \
+    "$CLIENT/Interface/Search/SearchViewModel.swift" \
+    "$CLIENT/TabManagement/TabDirectory.swift" \
+    "$CLIENT/Interface/Library/Settings/SettingsQuery.swift" \
+    "$CLIENT/Interface/Library/Downloads/DownloadFilter.swift" \
+    "$ROOT_DIR/Tests/BrowserInteractionTests.swift" \
+    -o "$TEST_DIR/BrowserInteractionTests"
+"$TEST_DIR/BrowserInteractionTests"
+
 # ZIP limits on top of ZIPFoundation (reynard-browser-zh). SwiftPM resolves the
 # same exact ZIPFoundation version as the Xcode project, which also verifies
 # that CI can fetch it.

@@ -226,6 +226,7 @@ final class BrowserViewController: UIViewController {
             self.startup = nil
         }
         tabOverview.restoreMode(TabOverview.Mode(tabMode: tabManager.selectedTabMode))
+        browserChrome.updateTabCount(tabManager.activeTabs.count, isPrivate: tabManager.selectedTabMode == .private)
         refreshAddressBar()
         homepageOverlayCoordinator.updatePresentation(animated: false)
         
@@ -1047,7 +1048,7 @@ final class BrowserViewController: UIViewController {
         selectedSession.focusForHardwareKeyboard()
     }
     
-    private var presentedControllerInHierarchy: UIViewController? {
+    var presentedControllerInHierarchy: UIViewController? {
         var controller: UIViewController? = self
         while let currentController = controller {
             if let presentedController = currentController.presentedViewController {

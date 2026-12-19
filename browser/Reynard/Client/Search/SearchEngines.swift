@@ -9,6 +9,7 @@ import Foundation
 
 enum SearchEngine: String, CaseIterable {
     case google
+    case baidu
     case yahoo
     case bing
     case brave
@@ -21,6 +22,8 @@ enum SearchEngine: String, CaseIterable {
         switch self {
         case .google:
             return "Google"
+        case .baidu:
+            return NSLocalizedString("Baidu", tableName: "BrowserLocalizable", comment: "")
         case .yahoo:
             return "Yahoo"
         case .bing:
@@ -39,24 +42,20 @@ enum SearchEngine: String, CaseIterable {
     }
     
     static func destination(for query: String) -> String {
-        let escapedQuery = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let escapedQuery = SearchInput.encodedTerm(query)
         return selectedQueryTemplate.replacingOccurrences(of: "%s", with: escapedQuery)
     }
     
     static func canSearch(using customQueryTemplate: String) -> Bool {
-        let normalizedTemplate = customQueryTemplate.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard normalizedTemplate.contains("%s") else {
-            return false
-        }
-        
-        let exampleDestination = normalizedTemplate.replacingOccurrences(of: "%s", with: "reynard")
-        return URLUtils.normalizedCustomURL(from: exampleDestination) != nil
+        SearchInput.normalizedTemplate(customQueryTemplate) != nil
     }
-    
+
     private var queryTemplate: String? {
         switch self {
         case .google:
             return "https://www.google.com/search?q=%s"
+        case .baidu:
+            return "https://www.baidu.com/s?wd=%s"
         case .yahoo:
             return "https://search.yahoo.com/search?p=%s"
         case .bing:
@@ -77,13 +76,8 @@ enum SearchEngine: String, CaseIterable {
     private static var selectedQueryTemplate: String {
         switch Prefs.SearchSettings.searchEngine {
         case .custom:
-            let customQueryTemplate = Prefs.SearchSettings.customSearchTemplate.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard canSearch(using: customQueryTemplate) else {
-                return SearchEngine.google.queryTemplate!
-            }
-            
-            let exampleDestination = customQueryTemplate.replacingOccurrences(of: "%s", with: "reynard")
-            return URLUtils.isWebURL(exampleDestination) ? customQueryTemplate : "https://\(customQueryTemplate)"
+            return SearchInput.normalizedTemplate(Prefs.SearchSettings.customSearchTemplate)
+                ?? SearchEngine.google.queryTemplate!
         case let engine:
             return engine.queryTemplate ?? SearchEngine.google.queryTemplate!
         }

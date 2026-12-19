@@ -21,6 +21,7 @@ final class DownloadsViewController: UIViewController, UITableViewDataSource, UI
         searchBar.autocapitalizationType = .none
         searchBar.autocorrectionType = .no
         searchBar.searchBarStyle = .minimal
+        searchBar.tintColor = BrowserStyle.accent
         searchBar.placeholder = NSLocalizedString("Search Downloads", comment: "")
         searchBar.delegate = self
         return searchBar
@@ -59,7 +60,7 @@ final class DownloadsViewController: UIViewController, UITableViewDataSource, UI
     private lazy var tableView: UITableView = {
         let view = UITableView(frame: .zero, style: .insetGrouped)
         view.translatesAutoresizingMaskIntoConstraints = false
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = BrowserStyle.canvas
         view.dataSource = self
         view.delegate = self
         view.rowHeight = UITableView.automaticDimension
@@ -80,6 +81,7 @@ final class DownloadsViewController: UIViewController, UITableViewDataSource, UI
     private var appActiveObserver: NSObjectProtocol?
     private var isSwipeEditing = false
     private var query = ""
+    private let statusFilter = UISegmentedControl(items: DownloadFilter.allCases.map(\.title))
     private var quickLookPreviewItem: NSURL?
     
     // MARK: - Lifecycle
@@ -94,7 +96,7 @@ final class DownloadsViewController: UIViewController, UITableViewDataSource, UI
     
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = BrowserStyle.canvas
         installLayout()
         installHeader()
         observeStore()
@@ -104,7 +106,9 @@ final class DownloadsViewController: UIViewController, UITableViewDataSource, UI
     
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        LibrarySharedUtils.syncTableHeaderWidth(headerView, in: tableView)
+        if tableView.tableHeaderView === headerView {
+            LibrarySharedUtils.syncTableHeaderWidth(headerView, in: tableView)
+        }
         tableView.backgroundView?.frame = tableView.bounds
         emptyStateView.updateContentInsets(from: tableView)
     }
@@ -196,12 +200,19 @@ final class DownloadsViewController: UIViewController, UITableViewDataSource, UI
     
     private func installHeader() {
         headerView.layoutMargins = tableView.layoutMargins
+        statusFilter.translatesAutoresizingMaskIntoConstraints = false
+        statusFilter.selectedSegmentIndex = DownloadFilter.all.rawValue
+        statusFilter.addTarget(self, action: #selector(filterChanged), for: .valueChanged)
+        headerView.addSubview(statusFilter)
         headerView.addSubview(searchBar)
         searchBar.translatesAutoresizingMaskIntoConstraints = false
         var constraints = [
             searchBar.topAnchor.constraint(equalTo: headerView.layoutMarginsGuide.topAnchor),
             searchBar.leadingAnchor.constraint(equalTo: headerView.layoutMarginsGuide.leadingAnchor),
-            searchBar.bottomAnchor.constraint(equalTo: headerView.bottomAnchor),
+            statusFilter.leadingAnchor.constraint(equalTo: headerView.layoutMarginsGuide.leadingAnchor, constant: 8),
+            statusFilter.trailingAnchor.constraint(equalTo: headerView.layoutMarginsGuide.trailingAnchor, constant: -8),
+            statusFilter.topAnchor.constraint(equalTo: searchBar.bottomAnchor, constant: 4),
+            statusFilter.bottomAnchor.constraint(equalTo: headerView.bottomAnchor, constant: -6),
         ]
         
         if showsNavigationMenu {
@@ -247,6 +258,9 @@ final class DownloadsViewController: UIViewController, UITableViewDataSource, UI
         }
         
         if tableView.tableHeaderView != nil {
+            query = ""
+            searchBar.text = ""
+            statusFilter.selectedSegmentIndex = DownloadFilter.all.rawValue
             tableView.tableHeaderView = nil
         }
     }
@@ -316,15 +330,16 @@ final class DownloadsViewController: UIViewController, UITableViewDataSource, UI
     
     // MARK: - Search
     
-    private func matchingDownloads(from items: [DownloadItemSnapshot]) -> [DownloadItemSnapshot] {
-        let normalizedTerm = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalizedTerm.isEmpty else {
-            return items
-        }
-        
-        return items.filter { $0.fileName.localizedCaseInsensitiveContains(normalizedTerm) }
+    @objc private func filterChanged() {
+        reloadDownloads()
+        tableView.setContentOffset(CGPoint(x: 0, y: -tableView.adjustedContentInset.top), animated: false)
     }
-    
+
+    private func matchingDownloads(from items: [DownloadItemSnapshot]) -> [DownloadItemSnapshot] {
+        let filter = DownloadFilter(rawValue: statusFilter.selectedSegmentIndex) ?? .all
+        return items.filter { filter.includes($0, matching: query) }
+    }
+
     private func searchDownloads(term: String, preserveFocusOnClear: Bool = false) {
         let normalizedTerm = term.trimmingCharacters(in: .whitespacesAndNewlines)
         
@@ -350,7 +365,7 @@ final class DownloadsViewController: UIViewController, UITableViewDataSource, UI
     // MARK: - Display State
     
     private func updateEmptyState() {
-        emptyStateView.message = query.isEmpty ? NSLocalizedString("Files you download appear here", comment: "") : NSLocalizedString("No matching downloads", comment: "")
+        emptyStateView.message = query.isEmpty && statusFilter.selectedSegmentIndex == DownloadFilter.all.rawValue ? NSLocalizedString("Files you download appear here", comment: "") : NSLocalizedString("No matching downloads", comment: "")
         tableView.backgroundView = sections.isEmpty ? emptyStateView : nil
         emptyStateView.updateContentInsets(from: tableView)
     }

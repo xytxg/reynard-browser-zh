@@ -126,7 +126,9 @@ private extension SearchCompletion.Provider {
         }
         
         var components = URLComponents(string: endpoint)
-        components?.queryItems = queryItems
+        components?.percentEncodedQueryItems = queryItems.map {
+            URLQueryItem(name: $0.name, value: $0.value.map(SearchInput.encodedTerm))
+        }
         return components?.url
     }
 }

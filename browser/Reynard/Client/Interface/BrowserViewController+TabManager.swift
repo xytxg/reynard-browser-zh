@@ -23,6 +23,7 @@ extension BrowserViewController: TabManagerDelegate {
             contentView.setTab(nil)
         }
         
+        browserChrome.updateTabCount(tabManager.activeTabs.count, isPrivate: tabManager.selectedTabMode == .private)
         refreshAddressBar()
         updateNavigationButtons()
         updatePageActionButtons()
@@ -53,6 +54,7 @@ extension BrowserViewController: TabManagerDelegate {
     }
     
     func tabManager(_ tabManager: TabManager, didSelect tab: Tab, previous previousTab: Tab?) {
+        browserChrome.updateTabCount(tabManager.activeTabs.count, isPrivate: tab.isPrivate)
         browserChrome.addressBar.clearKeyCommandHint()
         toolbarController.unlock(for: .pageNavigation)
         toolbarController.reset()

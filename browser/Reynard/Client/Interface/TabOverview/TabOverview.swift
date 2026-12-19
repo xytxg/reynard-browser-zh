@@ -18,6 +18,7 @@ protocol TabOverviewDataSource: TabListSource {
 protocol TabOverviewDelegate: AnyObject {
     func tabOverviewDidRequestClearTabs(_ tabOverview: TabOverview)
     func tabOverviewDidRequestClearTabsOlderThan(_ tabOverview: TabOverview, age: TabOverviewClearTabsMenu.Age)
+    func tabOverviewDidRequestSearch(_ tabOverview: TabOverview)
     func tabOverviewDidRequestNewTab(_ tabOverview: TabOverview)
     func tabOverviewDidRequestDone(_ tabOverview: TabOverview)
     func tabOverviewDidRequestDismiss(_ tabOverview: TabOverview, animated: Bool)
@@ -50,7 +51,7 @@ final class TabOverview: UIView {
         static let interactiveInsertionZOffset: CGFloat = -150
         static let classicInteractiveInsertionZOffset: CGFloat = -500
         static let swipeSelectionTravel: CGFloat = 1.2
-        static let gridCornerRadius: CGFloat = 10
+        static let gridCornerRadius: CGFloat = 16
         static let cameraDeceleration: CGFloat = 0.985
         static let releaseDeceleration: CGFloat = 0.99
         static let releaseHeightDeceleration: CGFloat = 0.98
@@ -760,7 +761,7 @@ final class TabOverview: UIView {
     private func configureAppearance() {
         translatesAutoresizingMaskIntoConstraints = false
         backgroundColor = .clear
-        backdropView.backgroundColor = .systemGray6
+        backdropView.backgroundColor = BrowserStyle.canvas
         backdropView.isHidden = true
         backdropView.translatesAutoresizingMaskIntoConstraints = false
         isHidden = true
@@ -837,6 +838,8 @@ final class TabOverview: UIView {
         bottomToolbar.onClearTabs = { [weak self] in self?.requestClearTabs() }
         topToolbar.onClearTabsOlderThan = { [weak self] age in self?.requestClearTabsOlderThan(age) }
         bottomToolbar.onClearTabsOlderThan = { [weak self] age in self?.requestClearTabsOlderThan(age) }
+        topToolbar.onSearch = { [weak self] in self?.requestSearch() }
+        bottomToolbar.onSearch = { [weak self] in self?.requestSearch() }
         topToolbar.onAddTab = { [weak self] in self?.requestNewTab() }
         bottomToolbar.onAddTab = { [weak self] in self?.requestNewTab() }
         topToolbar.onDone = { [weak self] in self?.requestDone() }
@@ -879,6 +882,10 @@ final class TabOverview: UIView {
         TabManagementStore.shared.persistLastOverview(mode == .privateTabs ? .private : .regular)
     }
     
+    private func requestSearch() {
+        delegate?.tabOverviewDidRequestSearch(self)
+    }
+
     private func requestNewTab() {
         delegate?.tabOverviewDidRequestNewTab(self)
     }

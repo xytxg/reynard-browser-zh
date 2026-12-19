@@ -271,6 +271,10 @@ final class TopToolbar: UIView {
         updateButtonLayout()
     }
     
+    func updateTabCount(_ count: Int, isPrivate: Bool) {
+        button(for: .tabOverview).applyTabCount(count, isPrivate: isPrivate)
+    }
+
     func setMenuButtonIndicatesUpdate(_ hasUpdate: Bool) {
         button(for: .library).setImage(
             hasUpdate ? UIImage(named: "reynard.ellipsis.circle.badge") : UIImage(named: "reynard.ellipsis.circle"),

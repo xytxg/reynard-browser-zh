@@ -52,7 +52,6 @@ final class HistoryItemCell: UITableViewCell {
     }()
     
     private var representedURL: URL?
-    private var faviconTask: Task<Void, Never>?
     
     // MARK: - Lifecycle
     
@@ -105,8 +104,6 @@ final class HistoryItemCell: UITableViewCell {
     override func prepareForReuse() {
         super.prepareForReuse()
         representedURL = nil
-        faviconTask?.cancel()
-        faviconTask = nil
         pageTitleLabel.text = nil
         pageURLLabel.text = nil
         setFavicon(nil)
@@ -116,36 +113,15 @@ final class HistoryItemCell: UITableViewCell {
     
     func configure(with item: HistorySiteSnapshot) {
         representedURL = item.url
-        faviconTask?.cancel()
-        faviconTask = nil
         
-        pageTitleLabel.text = item.title
-        pageURLLabel.text = item.url.absoluteString
-        
-        if let cachedImage = Self.faviconStore.cachedFavicon(for: item.url) {
-            setFavicon(cachedImage)
-            return
-        }
+        pageTitleLabel.text = item.title.isEmpty ? item.url.host : item.title
+        pageURLLabel.text = URLUtils.displayString(for: item.url)
         
         setFavicon(nil)
         let expectedURL = item.url
-        faviconTask = Task { [weak self] in
-            guard let self else {
-                return
-            }
-            
-            let image = await Self.faviconStore.favicon(for: expectedURL)
-            guard !Task.isCancelled else {
-                return
-            }
-            
-            await MainActor.run {
-                guard self.representedURL == expectedURL else {
-                    return
-                }
-                
-                self.setFavicon(image)
-            }
+        Self.faviconStore.readCachedFavicon(for: expectedURL) { [weak self] image in
+            guard let self, self.representedURL == expectedURL else { return }
+            self.setFavicon(image)
         }
     }
     

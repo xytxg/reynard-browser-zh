@@ -10,7 +10,7 @@ import UIKit
 final class TabOverviewTopToolbar: UIView {
     private enum UX {
         static let toolbarContentHorizontalInset: CGFloat = 32
-        static let actionControlsWidth: CGFloat = 146
+        static let actionControlsWidth: CGFloat = 198
         static let actionButtonSpacing: CGFloat = 10
         static let actionControlsTopOffset: CGFloat = 38
         static let tabModeControlHeight: CGFloat = 32
@@ -20,14 +20,16 @@ final class TabOverviewTopToolbar: UIView {
     
     var onClearTabs: (() -> Void)?
     var onClearTabsOlderThan: ((TabOverviewClearTabsMenu.Age) -> Void)?
+    var onSearch: (() -> Void)?
     var onAddTab: (() -> Void)?
     var onDone: (() -> Void)?
     var onTabModeChange: ((TabOverview.Mode) -> Void)?
     
     private let clearTabsButton = TabOverviewToolbarButton(action: .clear)
+    private let searchButton = TabOverviewToolbarButton(action: .search)
     private let addTabButton = TabOverviewToolbarButton(action: .add)
     private let doneButton = TabOverviewToolbarButton(action: .done)
-    private lazy var actionButtonStackView = UIStackView(arrangedSubviews: [clearTabsButton, addTabButton, doneButton])
+    private lazy var actionButtonStackView = UIStackView(arrangedSubviews: [clearTabsButton, searchButton, addTabButton, doneButton])
     private lazy var liquidGlassActionToolbar = makeLiquidGlassActionToolbar()
     private let tabModeControl = UISegmentedControl(items: [NSLocalizedString("Private", comment: ""), NSLocalizedString("0 Tabs", comment: "")])
     
@@ -45,6 +47,8 @@ final class TabOverviewTopToolbar: UIView {
     
     func setMode(_ mode: TabOverview.Mode) {
         tabModeControl.selectedSegmentIndex = mode.rawValue
+        tabModeControl.selectedSegmentTintColor = BrowserStyle.tint(isPrivate: mode == .privateTabs)
+        tabModeControl.setTitleTextAttributes([.foregroundColor: UIColor.systemBackground], for: .selected)
     }
     
     func apply(tabCount: Int, visibleTabCount: Int, hasVisibleTab: Bool) {
@@ -67,14 +71,14 @@ final class TabOverviewTopToolbar: UIView {
     
     private func configureAppearance() {
         translatesAutoresizingMaskIntoConstraints = false
-        backgroundColor = .systemGray6
+        backgroundColor = BrowserStyle.canvas
         actionButtonStackView.translatesAutoresizingMaskIntoConstraints = false
         actionButtonStackView.axis = .horizontal
         actionButtonStackView.alignment = .center
         actionButtonStackView.distribution = .fill
         actionButtonStackView.spacing = UX.actionButtonSpacing
         tabModeControl.translatesAutoresizingMaskIntoConstraints = false
-        tabModeControl.selectedSegmentIndex = TabOverview.Mode.regularTabs.rawValue
+        setMode(.regularTabs)
     }
     
     private func configureHierarchy() {
@@ -108,6 +112,7 @@ final class TabOverviewTopToolbar: UIView {
     }
     
     private func configureActions() {
+        searchButton.addTarget(self, action: #selector(searchTapped), for: .touchUpInside)
         addTabButton.addTarget(self, action: #selector(addTabButtonTapped), for: .touchUpInside)
         doneButton.addTarget(self, action: #selector(doneTapped), for: .touchUpInside)
         tabModeControl.addTarget(self, action: #selector(tabModeControlChanged), for: .valueChanged)
@@ -117,20 +122,27 @@ final class TabOverviewTopToolbar: UIView {
         let toolbar = UIToolbar()
         toolbar.translatesAutoresizingMaskIntoConstraints = false
         let clearTabsItem = UIBarButtonItem(barButtonSystemItem: .trash, target: nil, action: nil)
+        let searchItem = UIBarButtonItem(barButtonSystemItem: .search, target: self, action: #selector(searchTapped))
+        searchItem.accessibilityLabel = NSLocalizedString("Search Tabs", tableName: "BrowserLocalizable", comment: "")
+        searchItem.tintColor = BrowserStyle.accent
+        let middleSpace = UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
         let addTabItem = UIBarButtonItem(barButtonSystemItem: .add, target: self, action: #selector(addTabButtonTapped))
         let doneItem = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(doneTapped))
         let leadingFlexibleSpace = UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
         let trailingFlexibleSpace = UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
         clearTabsItem.tintColor = .label
         addTabItem.tintColor = .label
-        doneItem.tintColor = .label
+        doneItem.tintColor = BrowserStyle.accent
         if #available(iOS 26.0, *) {
+            middleSpace.hidesSharedBackground = false
             leadingFlexibleSpace.hidesSharedBackground = false
             trailingFlexibleSpace.hidesSharedBackground = false
         }
         toolbar.items = [
             clearTabsItem,
             leadingFlexibleSpace,
+            searchItem,
+            middleSpace,
             addTabItem,
             trailingFlexibleSpace,
             doneItem,
@@ -138,6 +150,7 @@ final class TabOverviewTopToolbar: UIView {
         return toolbar
     }
     
+    @objc private func searchTapped() { onSearch?() }
     @objc private func addTabButtonTapped() { onAddTab?() }
     @objc private func doneTapped() { onDone?() }
     @objc private func tabModeControlChanged() {

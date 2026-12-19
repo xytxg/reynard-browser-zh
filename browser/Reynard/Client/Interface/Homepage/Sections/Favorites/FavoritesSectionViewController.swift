@@ -11,7 +11,7 @@ final class FavoritesSectionViewController: UIViewController {
     private enum UX {
         static let horizontalInset: CGFloat = 2
         static let titleBottomSpacing: CGFloat = 3
-        static let titleFontSize: CGFloat = 22
+        static let titleFontSize: CGFloat = 20
         static let reorderMinimumPressDuration: TimeInterval = 0.25
         static let contextMenuPresentationDelay: TimeInterval = 0.55
         static let reorderMovementThreshold: CGFloat = 8
@@ -26,9 +26,7 @@ final class FavoritesSectionViewController: UIViewController {
     
     weak var delegate: HomepageSectionDelegate?
     
-    private static let titleFont = UIFontMetrics(forTextStyle: .title2).scaledFont(
-        for: .systemFont(ofSize: UX.titleFontSize, weight: .bold)
-    )
+    private static let titleFont = BrowserStyle.heading(UX.titleFontSize)
     
     private let bookmarkStore: BookmarkStore
     private let folder: BookmarkFolderSnapshot?

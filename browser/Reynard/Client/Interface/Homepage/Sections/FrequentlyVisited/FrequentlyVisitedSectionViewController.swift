@@ -12,7 +12,7 @@ final class FrequentlyVisitedSectionViewController: UIViewController {
         static let horizontalInset: CGFloat = 2
         static let titleTopSpacing: CGFloat = 16
         static let titleBottomSpacing: CGFloat = 14
-        static let titleFontSize: CGFloat = 22
+        static let titleFontSize: CGFloat = 20
         static let cardWidth: CGFloat = 150
         static let cardHeight: CGFloat = 120
         static let cardSpacing: CGFloat = 16
@@ -32,9 +32,7 @@ final class FrequentlyVisitedSectionViewController: UIViewController {
         }
     }
     
-    private static let titleFont = UIFontMetrics(forTextStyle: .title2).scaledFont(
-        for: .systemFont(ofSize: UX.titleFontSize, weight: .bold)
-    )
+    private static let titleFont = BrowserStyle.heading(UX.titleFontSize)
     
     weak var delegate: HomepageSectionDelegate?
     

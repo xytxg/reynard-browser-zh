@@ -12,16 +12,14 @@ final class RecentlyClosedTabsSectionViewController: UIViewController {
         static let horizontalInset: CGFloat = 2
         static let titleTopSpacing: CGFloat = 14
         static let titleBottomSpacing: CGFloat = 16
-        static let titleFontSize: CGFloat = 22
+        static let titleFontSize: CGFloat = 20
         static let pillHeight: CGFloat = 44
         static let columnSpacing: CGFloat = 10
         static let rowSpacing: CGFloat = 10
         static let shadowMargin: CGFloat = 20
     }
     
-    private static let titleFont = UIFontMetrics(forTextStyle: .title2).scaledFont(
-        for: .systemFont(ofSize: UX.titleFontSize, weight: .bold)
-    )
+    private static let titleFont = BrowserStyle.heading(UX.titleFontSize)
     
     weak var delegate: HomepageSectionDelegate?
     

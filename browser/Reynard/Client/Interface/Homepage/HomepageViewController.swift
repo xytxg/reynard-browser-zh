@@ -74,6 +74,7 @@ final class HomepageViewController: UINavigationController {
     
     func setShowsBackground(_ showsBackground: Bool) {
         self.showsBackground = showsBackground
+        rootViewController.setStartPageVisible(showsBackground)
         updateBackgroundColor()
     }
     
@@ -94,6 +95,8 @@ final class HomepageViewController: UINavigationController {
         }
         
         self.isPrivateBrowsing = isPrivateBrowsing
+        // Never carry a drill-down from regular favorites into a private home.
+        if isViewLoaded { popToRootViewController(animated: false) }
         viewControllers.forEach { viewController in
             (viewController as? HomepageRootViewController)?.setPrivateBrowsing(isPrivateBrowsing)
         }
@@ -144,7 +147,7 @@ final class HomepageViewController: UINavigationController {
     }
     
     private func updateBackgroundColor() {
-        view.backgroundColor = showsBackground ? .systemBackground : .clear
+        view.backgroundColor = showsBackground ? BrowserStyle.canvas : .clear
     }
 }
 

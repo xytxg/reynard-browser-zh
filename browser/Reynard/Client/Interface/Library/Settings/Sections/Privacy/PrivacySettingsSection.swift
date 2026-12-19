@@ -7,53 +7,27 @@
 
 import UIKit
 
-struct PrivacySettingsSection {
-    enum Row: CaseIterable {
-        case sitePermissions
-        case httpsOnlyMode
-        case dnsOverHTTPS
-        case trackingProtection
-    }
-    
-    var rowCount: Int {
-        return Row.allCases.count
-    }
-    
-    func cell(at index: Int) -> UITableViewCell {
-        guard Row.allCases.indices.contains(index) else {
-            return UITableViewCell()
-        }
-        
-        switch Row.allCases[index] {
-        case .sitePermissions:
-            return SettingsViewUtils.disclosureCell(title: NSLocalizedString("Website Permissions", comment: ""))
-        case .httpsOnlyMode:
-            return SettingsViewUtils.disclosureCell(title: NSLocalizedString("HTTPS-Only Mode", tableName: "SettingsLocalizable", comment: ""))
-        case .dnsOverHTTPS:
-            return SettingsViewUtils.disclosureCell(title: NSLocalizedString("DNS over HTTPS", tableName: "SettingsLocalizable", comment: ""))
-        case .trackingProtection:
-            return SettingsViewUtils.disclosureCell(title: NSLocalizedString("Tracking Protection", comment: ""))
-        }
-    }
-    
-    func selectRow(at index: Int, from viewController: UIViewController) {
-        guard Row.allCases.indices.contains(index) else {
-            return
-        }
-        
-        switch Row.allCases[index] {
-        case .sitePermissions:
-            let destination = SitePermissionsViewController()
-            viewController.navigationController?.pushViewController(destination, animated: true)
-        case .httpsOnlyMode:
-            let destination = HTTPSOnlyModePreferencesViewController()
-            viewController.navigationController?.pushViewController(destination, animated: true)
-        case .dnsOverHTTPS:
-            let destination = DNSOverHTTPSPreferencesViewController()
-            viewController.navigationController?.pushViewController(destination, animated: true)
-        case .trackingProtection:
-            let destination = TrackingProtectionPreferencesViewController()
-            viewController.navigationController?.pushViewController(destination, animated: true)
-        }
-    }
+enum PrivacySettingsSection {
+    static let links: [SettingsLink] = [
+        SettingsLink(
+            NSLocalizedString("Tracking Protection", comment: ""),
+            "shield", "跟踪 追踪保护 隐私 tracking protection",
+            destination: { TrackingProtectionPreferencesViewController() }
+        ),
+        SettingsLink(
+            NSLocalizedString("Website Permissions", comment: ""),
+            "lock", "权限 相机 麦克风 定位 通知 website permissions camera",
+            destination: { SitePermissionsViewController() }
+        ),
+        SettingsLink(
+            NSLocalizedString("HTTPS-Only Mode", tableName: "SettingsLocalizable", comment: ""),
+            "lock.shield", "仅限 HTTPS 安全 https only",
+            destination: { HTTPSOnlyModePreferencesViewController() }
+        ),
+        SettingsLink(
+            NSLocalizedString("DNS over HTTPS", tableName: "SettingsLocalizable", comment: ""),
+            "network", "加密 DNS 解析 DoH DNS over HTTPS",
+            destination: { DNSOverHTTPSPreferencesViewController() }
+        ),
+    ]
 }

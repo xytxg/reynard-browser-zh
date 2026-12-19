@@ -53,6 +53,8 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
     
     private let viewModel: SearchViewModel
     private var results = SearchResults.empty
+    private var rows: [[SuggestionRow]] = Array(repeating: [], count: SuggestionSection.allCases.count)
+    private var suggestionIndexPaths: [IndexPath] = []
     private var chromeMode: BrowserChromeMode = .phone
     private var lastReportedOverlayContentHeight: CGFloat = -1
     private var selectedSuggestionIdentity: SuggestionIdentity?
@@ -107,8 +109,12 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
     
     // MARK: - Public API
     
-    func updateQuery(_ query: String, openTabs: [UserDataSearch.OpenTab]) {
-        viewModel.updateQuery(query, openTabs: openTabs)
+    func updateQuery(_ query: String, openTabs: [UserDataSearch.OpenTab], isPrivate: Bool) {
+        viewModel.updateQuery(query, openTabs: openTabs, isPrivate: isPrivate)
+    }
+
+    func cancelPending() {
+        viewModel.cancelPending()
     }
     
     func clearSuggestions() {
@@ -236,7 +242,11 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
         case .topSuggestions:
             return results.bestMatch == nil ? nil : bestMatchSpacerView
         case .searchSuggestions:
-            return hasQuery ? makeSectionHeaderView(title: String(format: NSLocalizedString("%@ Suggestions", comment: "Search provider name"), viewModel.searchSuggestionProvider.name)) : nil
+            guard hasQuery else { return nil }
+            let title = results.usesProvider
+                ? String(format: NSLocalizedString("%@ Suggestions", comment: "Search provider name"), viewModel.searchSuggestionProvider.name)
+                : NSLocalizedString("Search", comment: "")
+            return makeSectionHeaderView(title: title)
         case .userDataResults:
             return showsUserDataResults ? userDataHeaderView : nil
         }
@@ -307,6 +317,10 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
     private func applyResults(_ newResults: SearchResults) {
         let queryChanged = results.query != newResults.query
         results = newResults
+        rows = SuggestionSection.allCases.map { makeRows(for: $0) }
+        suggestionIndexPaths = rows.indices.flatMap { section in
+            rows[section].indices.map { IndexPath(row: $0, section: section) }
+        }
         if queryChanged || selectedSuggestionIndexPath == nil {
             self.selectedSuggestionIdentity = nil
         }
@@ -396,14 +410,6 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
         return Array(results.completions.prefix(UX.limitedCompletionCountWithUserData))
     }
     
-    private var suggestionIndexPaths: [IndexPath] {
-        return SuggestionSection.allCases.flatMap { section in
-            suggestionRows(in: section.rawValue).indices.map {
-                IndexPath(row: $0, section: section.rawValue)
-            }
-        }
-    }
-    
     private var selectedSuggestionIndexPath: IndexPath? {
         guard let selectedSuggestionIdentity else {
             return nil
@@ -454,10 +460,10 @@ final class SearchViewController: UIViewController, UITableViewDataSource, UITab
     }
     
     private func suggestionRows(in section: Int) -> [SuggestionRow] {
-        guard let sectionKind = SuggestionSection(rawValue: section) else {
-            return []
-        }
-        
+        rows.indices.contains(section) ? rows[section] : []
+    }
+
+    private func makeRows(for sectionKind: SuggestionSection) -> [SuggestionRow] {
         switch sectionKind {
         case .topSuggestions:
             guard hasQuery else {

@@ -51,7 +51,6 @@ final class BookmarkItemCell: UITableViewCell {
     }()
     
     private var representedURL: URL?
-    private var faviconTask: Task<Void, Never>?
     
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
@@ -95,8 +94,6 @@ final class BookmarkItemCell: UITableViewCell {
     override func prepareForReuse() {
         super.prepareForReuse()
         representedURL = nil
-        faviconTask?.cancel()
-        faviconTask = nil
         itemTitleLabel.text = nil
         countLabel.text = nil
         countLabel.isHidden = true
@@ -107,51 +104,28 @@ final class BookmarkItemCell: UITableViewCell {
     
     func configure(folder: BookmarkFolderSnapshot) {
         representedURL = nil
-        faviconTask?.cancel()
-        faviconTask = nil
         itemTitleLabel.text = folder.isProtected && folder.title == "Favorites" ? NSLocalizedString("Favorites", comment: "") : folder.title
         countLabel.text = "\(folder.childCount)"
         countLabel.isHidden = false
         
         if folder.isProtected && folder.title == "Favorites" {
-            applyIcon(UIImage(named: "reynard.star"), tintColor: .secondaryLabel)
+            applyIcon(UIImage(named: "reynard.star"), tintColor: .systemOrange)
         } else {
-            applyIcon(UIImage(named: "reynard.folder"), tintColor: .secondaryLabel)
+            applyIcon(UIImage(named: "reynard.folder"), tintColor: BrowserStyle.accent)
         }
     }
     
     func configure(bookmark: BookmarkSnapshot) {
         representedURL = bookmark.url
-        faviconTask?.cancel()
-        faviconTask = nil
         itemTitleLabel.text = bookmark.title
         countLabel.text = nil
         countLabel.isHidden = true
         
-        if let cachedImage = Self.faviconStore.cachedFavicon(for: bookmark.url) {
-            applyIcon(cachedImage, tintColor: nil)
-            return
-        }
-        
         applyIcon(UIImage(named: "reynard.globe"), tintColor: .secondaryLabel)
         let expectedURL = bookmark.url
-        faviconTask = Task { [weak self] in
-            guard let self else {
-                return
-            }
-            
-            let image = await Self.faviconStore.favicon(for: expectedURL)
-            guard !Task.isCancelled else {
-                return
-            }
-            
-            await MainActor.run {
-                guard self.representedURL == expectedURL else {
-                    return
-                }
-                
-                self.applyIcon(image ?? UIImage(named: "reynard.globe"), tintColor: image == nil ? .secondaryLabel : nil)
-            }
+        Self.faviconStore.readCachedFavicon(for: expectedURL) { [weak self] image in
+            guard let self, self.representedURL == expectedURL, let image else { return }
+            self.applyIcon(image, tintColor: nil)
         }
     }
     

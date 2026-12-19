@@ -18,7 +18,7 @@ enum LibrarySharedUtils {
     
     static func makeGroupedSectionHeader(title: String) -> UIView {
         let container = UIView()
-        container.backgroundColor = .systemGroupedBackground
+        container.backgroundColor = BrowserStyle.canvas
         
         let label = UILabel()
         label.translatesAutoresizingMaskIntoConstraints = false

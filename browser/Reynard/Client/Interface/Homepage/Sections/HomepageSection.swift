@@ -21,12 +21,12 @@ enum HomepageSection: CaseIterable, Hashable {
     case recentlyClosedTabs
     
     static var allCases: [HomepageSection] {
-        return HomepageRecommendation.allCases.map { .recommendation($0) } + [
+        return [
             .privateBrowsing,
             .favorites,
             .frequentlyVisited,
             .recentlyClosedTabs,
-        ]
+        ] + HomepageRecommendation.allCases.map { .recommendation($0) }
     }
 }
 
@@ -41,5 +41,7 @@ protocol HomepageSectionDelegate: AnyObject {
     func homepageSection(_ viewController: UIViewController, didSelectRecentlyClosedTab id: UUID)
     func homepageSectionDidSelectSettings(_ viewController: UIViewController)
     func homepageSection(_ viewController: UIViewController, didSelectFolder folder: BookmarkFolderSnapshot)
+    func homepageDidRequestSearch()
+    func homepageDidSelectLibrary(_ section: LibrarySection)
     func homepageDidStartScrolling()
 }

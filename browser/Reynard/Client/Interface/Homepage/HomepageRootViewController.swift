@@ -14,7 +14,7 @@ protocol HomepageRecommendationViewController: UIViewController {
 
 final class HomepageRootViewController: UIViewController {
     private enum UX {
-        static let topInset: CGFloat = 48
+        static let topInset: CGFloat = 22
         static let folderTopInset: CGFloat = 20
         static let horizontalInset: CGFloat = 16
         static let bottomInset: CGFloat = 24
@@ -30,6 +30,8 @@ final class HomepageRootViewController: UIViewController {
     private var contentMode: HomepageContentMode = .embeddedNarrow
     private var visibleContentInsets: UIEdgeInsets = .zero
     private var sectionViewControllers: [HomepageSection: UIViewController] = [:]
+    private var shortcuts: HomepageShortcuts?
+    private var showsStartPage = false
     private var sectionStackWidthConstraint: NSLayoutConstraint?
     
     private let wallpaperImageView: UIImageView = {
@@ -92,6 +94,12 @@ final class HomepageRootViewController: UIViewController {
         configureHierarchy()
         configureConstraints()
         configureSections()
+        updateShortcuts()
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        shortcuts?.apply(isPrivate: isPrivateBrowsing)
     }
     
     override func viewDidLayoutSubviews() {
@@ -121,6 +129,7 @@ final class HomepageRootViewController: UIViewController {
         recentlyClosedTabsSectionViewController?.setContentMode(contentMode)
         if isViewLoaded {
             updateWallpaper()
+            updateShortcuts()
             updateScrollInsets()
         }
         updateSectionStackWidth()
@@ -137,6 +146,8 @@ final class HomepageRootViewController: UIViewController {
         }
         
         if folder == nil {
+            shortcuts?.apply(isPrivate: isPrivateBrowsing)
+            scrollView.setContentOffset(CGPoint(x: 0, y: -scrollView.contentInset.top), animated: false)
             reloadSections()
             return
         }
@@ -194,7 +205,7 @@ final class HomepageRootViewController: UIViewController {
     }
     
     private func configureConstraints() {
-        let widthConstraint = sectionStackView.widthAnchor.constraint(equalToConstant: 1)
+        let widthConstraint = sectionStackView.widthAnchor.constraint(equalToConstant: 280)
         sectionStackWidthConstraint = widthConstraint
         
         NSLayoutConstraint.activate([
@@ -216,6 +227,53 @@ final class HomepageRootViewController: UIViewController {
         ])
     }
     
+    func setStartPageVisible(_ visible: Bool) {
+        showsStartPage = visible
+        if isViewLoaded { updateShortcuts() }
+    }
+
+    private func updateShortcuts() {
+        guard showsStartPage, folder == nil, !contentMode.isDetached,
+              Prefs.HomepageSettings.showsShortcuts else {
+            shortcuts?.removeFromSuperview()
+            shortcuts = nil
+            return
+        }
+        if let shortcuts {
+            shortcuts.apply(isPrivate: isPrivateBrowsing)
+            return
+        }
+        let header = HomepageShortcuts()
+        header.apply(isPrivate: isPrivateBrowsing)
+        header.onSearch = { [weak self] in self?.delegate?.homepageDidRequestSearch() }
+        header.onLibrary = { [weak self] section in self?.delegate?.homepageDidSelectLibrary(section) }
+        header.onChooseEngine = { [weak self] button in self?.chooseEngine(from: button) }
+        sectionStackView.insertArrangedSubview(header, at: 0)
+        sectionStackView.setCustomSpacing(24, after: header)
+        shortcuts = header
+    }
+
+    private func chooseEngine(from button: UIView) {
+        guard presentedViewController == nil, button.window != nil else { return }
+        let sheet = UIAlertController(title: NSLocalizedString("Search Engine", comment: ""),
+                                      message: nil, preferredStyle: .actionSheet)
+        for engine in SearchEngine.allCases {
+            if engine == .custom && !SearchEngine.canSearch(using: Prefs.SearchSettings.customSearchTemplate) {
+                continue
+            }
+            let prefix = engine == Prefs.SearchSettings.searchEngine ? "✓  " : ""
+            sheet.addAction(UIAlertAction(title: prefix + engine.displayName, style: .default) { [weak self] _ in
+                Prefs.SearchSettings.searchEngine = engine
+                guard let self else { return }
+                self.shortcuts?.apply(isPrivate: self.isPrivateBrowsing)
+            })
+        }
+        sheet.addAction(UIAlertAction(title: NSLocalizedString("Cancel", comment: ""), style: .cancel))
+        sheet.popoverPresentationController?.sourceView = button
+        sheet.popoverPresentationController?.sourceRect = button.bounds
+        present(sheet, animated: true)
+    }
+
     private func configureSections() {
         displayedSections.forEach { section in
             let viewController = makeSectionViewController(for: section)
@@ -301,7 +359,10 @@ final class HomepageRootViewController: UIViewController {
         }
         
         let maximumWidth = contentMode.isDetached ? UX.detachedMaximumWidth : UX.embeddedMaximumWidth
-        sectionStackWidthConstraint?.constant = min(width, maximumWidth)
+        let target = min(width, maximumWidth)
+        if sectionStackWidthConstraint?.constant != target {
+            sectionStackWidthConstraint?.constant = target
+        }
     }
     
     private func updateWallpaper() {
@@ -379,6 +440,7 @@ final class HomepageRootViewController: UIViewController {
     
     @objc private func homepageSettingsDidChange() {
         updateWallpaper()
+        updateShortcuts()
         reloadSections()
     }
     

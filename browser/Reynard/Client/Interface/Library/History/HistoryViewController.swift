@@ -30,6 +30,7 @@ final class HistoryViewController: UIViewController, UITableViewDataSource, UITa
         searchBar.autocapitalizationType = .none
         searchBar.autocorrectionType = .no
         searchBar.searchBarStyle = .minimal
+        searchBar.tintColor = BrowserStyle.accent
         searchBar.placeholder = NSLocalizedString("Search History", comment: "")
         searchBar.delegate = self
         return searchBar
@@ -67,7 +68,7 @@ final class HistoryViewController: UIViewController, UITableViewDataSource, UITa
     private lazy var tableView: UITableView = {
         let view = UITableView(frame: .zero, style: .insetGrouped)
         view.translatesAutoresizingMaskIntoConstraints = false
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = BrowserStyle.canvas
         view.dataSource = self
         view.delegate = self
         view.rowHeight = UITableView.automaticDimension
@@ -102,7 +103,7 @@ final class HistoryViewController: UIViewController, UITableViewDataSource, UITa
     override func viewDidLoad() {
         super.viewDidLoad()
         
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = BrowserStyle.canvas
         
         view.addSubview(tableView)
         NSLayoutConstraint.activate([
