@@ -460,7 +460,9 @@ final class AddressBar: UIView {
     }
     
     func updateAudioButton(isVisible: Bool, isMuted: Bool) {
-        audioButtonState = isVisible ? (isMuted ? .muted : .playing) : .hidden
+        let next: SecondaryTrailingButtonState = isVisible ? (isMuted ? .muted : .playing) : .hidden
+        guard next != audioButtonState else { return }
+        audioButtonState = next
         applyState()
     }
     
@@ -536,6 +538,8 @@ final class AddressBar: UIView {
     
     // MARK: - Text And Autocomplete
     
+    var hasMarkedText: Bool { textField.markedTextRange != nil }
+
     private var editingText: String? {
         return textField.text
     }
@@ -556,7 +560,7 @@ final class AddressBar: UIView {
     }
     
     func applySearchAutocomplete(query: String, result: UserDataSearchResult?, topDomain: String?) {
-        guard isEditingText else {
+        guard isEditingText, !hasMarkedText else {
             clearAutocomplete()
             return
         }
@@ -1583,6 +1587,7 @@ extension AddressBar: UITextFieldDelegate {
     }
     
     private func submitTextField() -> Bool {
+        guard !hasMarkedText else { return false }
         if searchDelegate?.addressBarDidRequestSubmitSelectedSuggestion(self) == true {
             return true
         }

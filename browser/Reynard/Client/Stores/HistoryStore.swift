@@ -136,14 +136,6 @@ final class HistoryStore {
         }
     }
     
-    func interruptReader() {
-        guard let database else {
-            return
-        }
-        
-        sqlite3_interrupt(database)
-    }
-    
     func recordVisit(url: URL, title: String, isRedirectSource: Bool = false, visitedAt: Date = Date()) {
         stateQueue.async {
             guard URLUtils.isWebURL(url) else {

@@ -470,14 +470,14 @@ final class TabOverview: UIView {
         reloadTabs()
     }
     
-    func refreshTab(withID tabID: UUID) {
-        guard let item = (items + alternateItems).first(where: { $0.tabID == tabID }) else {
-            return
-        }
-        
-        configureItemView(for: item)
+    func refreshTab(_ tab: Tab) {
+        // Only materialized cards need an update. Offscreen items are configured
+        // from their live tab when the layout attaches a view.
+        let item = items.first(where: { $0.tabID == tab.id })
+            ?? alternateItems.first(where: { $0.tabID == tab.id })
+        item?.itemView?.configure(with: tab)
     }
-    
+
     func invalidateItemLayout() {
         setNeedsLayout()
     }

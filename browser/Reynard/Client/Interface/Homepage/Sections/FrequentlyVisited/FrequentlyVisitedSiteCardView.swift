@@ -102,13 +102,12 @@ final class FrequentlyVisitedSiteCardView: UIControl {
     
     func configure(site: HistorySiteSnapshot, metadata: SiteMetadataSnapshot?) {
         titleLabel.text = site.title
-        iconView.configure(url: site.url)
-        
         if let image = metadata?.ogImage {
             previewImageView.image = image
             previewImageView.isHidden = false
             iconView.isHidden = true
         } else {
+            iconView.configure(url: site.url)
             previewImageView.image = nil
             previewImageView.isHidden = true
             iconView.isHidden = false

@@ -1,10 +1,10 @@
 # Reynard Browser ZH · 中文使用说明
 
-> **基于 Firefox Gecko 的 iOS 浏览器 · 非官方简体中文维护版。** 上游项目为 [minh-ton/reynard-browser](https://github.com/minh-ton/reynard-browser)，本分支维护汉化、安全修复、构建与发布。保留原作者署名及现有开源许可。
+> **基于 Firefox Gecko 的 iOS 浏览器。** 本项目基于 [minh-ton/reynard-browser](https://github.com/minh-ton/reynard-browser) 独立维护，保留原作者署名和开源许可。主页、地址栏、标签总览和资料库的使用方法见[客户端改版指南](docs/CLIENT.md)。
 
 **[正式版下载](https://github.com/xytxg/reynard-browser-zh/releases/latest)** · **[更新日志](CHANGELOG.md)** · **[分支差异与维护记录](docs/FORK.md)** · **[English README](README.md)**
 
-Reynard 保留 Gecko、JIT、应用扩展与侧载架构，正式构建最低支持 **iOS 13**，并独立执行 iOS 27 SDK 兼容性编译检查。中文维护工作包括主界面与设置翻译、网站权限来源隔离、下载与扩展安装包的安全检查，以及持续集成测试。
+Reynard 保留 Gecko、JIT、应用扩展与侧载架构，正式构建最低支持 **iOS 13**，并独立执行 iOS 27 SDK 兼容性编译检查。本分支维护原生界面、搜索和标签管理、网站权限隔离、下载与扩展安装包检查，以及简体中文资源和持续集成测试。
 
 **关于安装包：** GitHub 正式 Release 提供普通 IPA、TrollStore TIPA、越狱 IPA 及相应 SHA-256 校验文件；这些均是未签名构建，需要合适的签名或安装环境。PR 测试产物和 Nightly 构建不等于已发布正式版本，也不等于完成真机兼容性验收。
 

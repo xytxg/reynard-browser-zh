@@ -53,10 +53,17 @@ final class TabOverviewBottomToolbar: UIView {
             String.localizedStringWithFormat(NSLocalizedString("%d Tabs", comment: "Tab count"), tabCount),
             forSegmentAt: TabOverview.Mode.regularTabs.rawValue
         )
+        let menuMode = tabModeControl.selectedSegmentIndex
         let clearTabsMenu = TabOverviewClearTabsMenu.make(
             tabCount: visibleTabCount,
-            onClearTabs: { [weak self] in self?.onClearTabs?() },
-            onClearTabsOlderThan: { [weak self] age in self?.onClearTabsOlderThan?(age) }
+            onClearTabs: { [weak self] in
+                guard let self, self.tabModeControl.selectedSegmentIndex == menuMode else { return }
+                self.onClearTabs?()
+            },
+            onClearTabsOlderThan: { [weak self] age in
+                guard let self, self.tabModeControl.selectedSegmentIndex == menuMode else { return }
+                self.onClearTabsOlderThan?(age)
+            }
         )
         clearTabsButton.installMenu(clearTabsMenu)
         doneButton.setActionEnabled(hasVisibleTab)

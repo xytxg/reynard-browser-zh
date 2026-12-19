@@ -281,12 +281,8 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
     }
     
     private func clearTabsForCurrentOverviewMode() {
+        guard tabOverview.isPresented, !tabOverview.isTransitionRunning else { return }
         tabBar.setPendingExpansion(to: nil)
-        
-        guard tabOverview.isPresented else {
-            tabManager.removeAllTabs(mode: nil)
-            return
-        }
         
         let mode = tabOverview.mode.tabMode
         guard mode == .regular else {
@@ -303,7 +299,8 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
     }
     
     private func clearTabsOlderThan(_ age: TabOverviewClearTabsMenu.Age) {
-        guard let cutoffDate = age.cutoffDate() else {
+        guard tabOverview.isPresented, !tabOverview.isTransitionRunning,
+              let cutoffDate = age.cutoffDate() else {
             return
         }
         

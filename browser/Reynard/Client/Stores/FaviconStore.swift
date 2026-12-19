@@ -189,31 +189,21 @@ final class FaviconStore {
         return cachedFavicon(for: pageURL)
     }
     
-    func cachedFaviconPresentation(for pageURL: URL) -> FaviconPresentation? {
-        stateQueue.sync {
-            guard let cached = cachedAssociationImageLocked(for: pageURL, now: Date()) else {
-                return nil
+    func readCachedPresentation(for pageURL: URL, completion: @escaping (FaviconPresentation?) -> Void) {
+        stateQueue.async { [weak self] in
+            guard let self, let cached = self.cachedAssociationImageLocked(for: pageURL, now: Date()) else {
+                DispatchQueue.main.async { completion(nil) }
+                return
             }
-            
-            let analysisResult = transparencyAnalysisResultLocked(
-                for: cached.image,
-                imageKey: cached.association.imageKey
-            )
-            return FaviconPresentation(
+            let analysis = self.transparencyAnalysisResultLocked(for: cached.image, imageKey: cached.association.imageKey)
+            let presentation = FaviconPresentation(
                 image: cached.image,
-                shouldInset: Self.shouldInsetIcon(forTransparencyAnalysisResult: analysisResult)
+                shouldInset: Self.shouldInsetIcon(forTransparencyAnalysisResult: analysis)
             )
+            DispatchQueue.main.async { completion(presentation) }
         }
     }
-    
-    func faviconPresentation(for image: UIImage) -> FaviconPresentation {
-        let analysisResult = Self.transparencyAnalysisResult(for: image)
-        return FaviconPresentation(
-            image: image,
-            shouldInset: Self.shouldInsetIcon(forTransparencyAnalysisResult: analysisResult)
-        )
-    }
-    
+
     func favicon(for pageURL: URL) async -> UIImage? {
         guard URLUtils.isWebURL(pageURL) else {
             return nil

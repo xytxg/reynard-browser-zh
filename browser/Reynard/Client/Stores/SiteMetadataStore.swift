@@ -33,7 +33,7 @@ final class SiteMetadataStore {
     private static let imageFilePrefix = "img-"
     private static let maxHTMLBytes = 768 * 1024
     private static let maxImageBytes = 4 * 1024 * 1024
-    private static let maxImagePixelSize = 2048
+    private static let maxImagePixelSize = 512
     private static let maxRedirectDepth = 3
     
     private struct StorageURLs {
@@ -56,7 +56,11 @@ final class SiteMetadataStore {
     private let storage: StorageURLs
     private let stateQueue = DispatchQueue(label: "com.minh-ton.Reynard.SiteMetadataStore.Queue", qos: .utility)
     private var records: [String: SiteMetadataRecord] = [:]
-    private var activeRequests: [String: Task<SiteMetadataSnapshot?, Never>] = [:]
+    private struct Request {
+        let id: UUID
+        let task: Task<SiteMetadataSnapshot?, Never>
+    }
+    private var activeRequests: [String: Request] = [:]
     
     private static let metaTagExpression = try? NSRegularExpression(
         pattern: "(?is)<meta\\b[^>]*>",
@@ -95,59 +99,42 @@ final class SiteMetadataStore {
     
     // MARK: - Metadata
     
-    func cachedMetadata(for url: URL) -> SiteMetadataSnapshot? {
-        guard let sanitizedURL = URLUtils.sanitizedURL(for: url) else {
-            return nil
-        }
-        
-        return stateQueue.sync {
-            snapshotLocked(for: sanitizedURL)
-        }
-    }
-    
-    func metadata(for url: URL) async -> SiteMetadataSnapshot? {
-        guard let sanitizedURL = URLUtils.sanitizedURL(for: url) else {
-            return nil
-        }
-        
-        if let snapshot = stateQueue.sync(execute: { snapshotLocked(for: sanitizedURL) }) {
-            return snapshot
-        }
-        
-        return await saveMetadata(for: sanitizedURL)
-    }
-    
-    func saveMetadata(for url: URL) async -> SiteMetadataSnapshot? {
-        guard let sanitizedURL = URLUtils.sanitizedURL(for: url) else {
-            return nil
-        }
-        
-        let requestKey = sanitizedURL.absoluteString
-        if let activeRequest = stateQueue.sync(execute: { activeRequests[requestKey] }) {
-            return await activeRequest.value
-        }
-        
-        let task = Task<SiteMetadataSnapshot?, Never>(priority: .utility) { [weak self] in
-            guard let self else {
-                return nil
+    func metadata(for url: URL, allowNetwork: Bool) async -> SiteMetadataSnapshot? {
+        guard let sanitizedURL = URLUtils.sanitizedURL(for: url) else { return nil }
+        let key = sanitizedURL.absoluteString
+        // Read and downsample the preview on the store queue. A private page can
+        // use an existing preview but never joins or starts a network request.
+        let cached: SiteMetadataSnapshot? = await withCheckedContinuation { continuation in
+            stateQueue.async {
+                continuation.resume(returning: self.snapshotLocked(for: sanitizedURL))
             }
-            
-            let snapshot = await self.fetchAndStoreMetadata(for: sanitizedURL)
-            self.stateQueue.async {
-                self.activeRequests[requestKey] = nil
-            }
-            return snapshot
         }
-        
-        stateQueue.sync {
-            activeRequests[requestKey] = task
+        guard cached == nil, allowNetwork, !Task.isCancelled else { return cached }
+
+        let task = stateQueue.sync { () -> Task<SiteMetadataSnapshot?, Never> in
+            if let active = activeRequests[key] { return active.task }
+
+            let id = UUID()
+            let task = Task<SiteMetadataSnapshot?, Never>(priority: .utility) { [weak self] in
+                guard let self else { return nil }
+                let snapshot = await self.fetchAndStoreMetadata(for: sanitizedURL)
+                self.stateQueue.async {
+                    if self.activeRequests[key]?.id == id { self.activeRequests[key] = nil }
+                }
+                return snapshot
+            }
+            activeRequests[key] = Request(id: id, task: task)
+            return task
         }
         return await task.value
     }
-    
+
     func prune(keeping urls: [URL]) {
         let retainedKeys = Set(urls.compactMap { URLUtils.sanitizedURL(for: $0)?.absoluteString })
         stateQueue.async {
+            for key in self.activeRequests.keys.filter({ !retainedKeys.contains($0) }) {
+                self.activeRequests.removeValue(forKey: key)?.task.cancel()
+            }
             let removedRecords = self.records.filter { key, _ in
                 !retainedKeys.contains(key)
             }
@@ -274,7 +261,9 @@ final class SiteMetadataStore {
     // MARK: - Fetching
     
     private func fetchAndStoreMetadata(for sanitizedURL: URL) async -> SiteMetadataSnapshot? {
-        guard let document = await fetchHTMLDocument(for: sanitizedURL, redirectDepth: 0) else {
+        guard !Task.isCancelled,
+              let document = await fetchHTMLDocument(for: sanitizedURL, redirectDepth: 0),
+              !Task.isCancelled else {
             return nil
         }
         
@@ -288,7 +277,8 @@ final class SiteMetadataStore {
         }
         
         return stateQueue.sync {
-            storeLocked(
+            guard !Task.isCancelled else { return nil }
+            return storeLocked(
                 sanitizedURL: sanitizedURL,
                 finalURL: document.url,
                 metadata: metadata,

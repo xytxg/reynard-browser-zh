@@ -92,6 +92,7 @@ final class HistoryViewController: UIViewController, UITableViewDataSource, UITa
     private var fetchState: FetchState = .idle
     private var query = ""
     private var loadVersion = 0
+    private var pendingSearch: DispatchWorkItem?
     private var skipsNextStoreReload = false
     
     // MARK: - Lifecycle
@@ -142,6 +143,7 @@ final class HistoryViewController: UIViewController, UITableViewDataSource, UITa
     }
     
     deinit {
+        pendingSearch?.cancel()
         if let storeObserver {
             NotificationCenter.default.removeObserver(storeObserver)
         }
@@ -266,6 +268,8 @@ final class HistoryViewController: UIViewController, UITableViewDataSource, UITa
     }
     
     private func reloadFirstHistoryPage() {
+        pendingSearch?.cancel()
+        pendingSearch = nil
         loadVersion += 1
         nextOffset = 0
         hasMoreItems = true
@@ -301,7 +305,8 @@ final class HistoryViewController: UIViewController, UITableViewDataSource, UITa
                 self.nextOffset += items.count
                 self.hasMoreItems = items.count == Fetch.pageSize
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-                    self?.fetchState = .idle
+                    guard let self, self.loadVersion == generation else { return }
+                    self.fetchState = .idle
                 }
             }
         }
@@ -366,11 +371,12 @@ final class HistoryViewController: UIViewController, UITableViewDataSource, UITa
     // MARK: - Search
     
     private func searchHistory(term: String, preserveFocusOnClear: Bool = false) {
+        pendingSearch?.cancel()
+        pendingSearch = nil
         let normalizedTerm = term.trimmingCharacters(in: .whitespacesAndNewlines)
         
         if normalizedTerm.isEmpty {
             query = ""
-            HistoryStore.shared.interruptReader()
             reloadFirstHistoryPage()
             if preserveFocusOnClear {
                 DispatchQueue.main.async { [weak self] in
@@ -386,17 +392,14 @@ final class HistoryViewController: UIViewController, UITableViewDataSource, UITa
         
         query = normalizedTerm
         
-        HistoryStore.shared.interruptReader()
         loadVersion += 1
         let generation = loadVersion
         fetchState = .loading
         
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            guard let self else {
-                return
-            }
-            
-            let items = HistoryStore.shared.search(matching: normalizedTerm, limit: Fetch.searchLimit).items
+        let store = HistoryStore.shared
+        let limit = Fetch.searchLimit
+        let work = DispatchWorkItem { [weak self] in
+            let items = store.search(matching: normalizedTerm, limit: limit).items
             DispatchQueue.main.async { [weak self] in
                 guard let self else {
                     return
@@ -411,12 +414,15 @@ final class HistoryViewController: UIViewController, UITableViewDataSource, UITa
                 self.updateEmptyState()
                 self.tableView.reloadData()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-                    self?.fetchState = .idle
+                    guard let self, self.loadVersion == generation else { return }
+                    self.fetchState = .idle
                 }
             }
         }
+        pendingSearch = work
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + .milliseconds(85), execute: work)
     }
-    
+
     // MARK: - Display State
     
     private func updateEmptyState() {

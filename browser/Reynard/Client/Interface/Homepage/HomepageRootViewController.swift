@@ -337,7 +337,7 @@ final class HomepageRootViewController: UIViewController {
             return viewController
             
         case .frequentlyVisited:
-            let viewController = FrequentlyVisitedSectionViewController()
+            let viewController = FrequentlyVisitedSectionViewController(allowNetwork: !isPrivateBrowsing)
             viewController.delegate = delegate
             viewController.setContentMode(contentMode)
             return viewController

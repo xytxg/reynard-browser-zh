@@ -1,4 +1,4 @@
-# Reynard Browser 简体中文分支说明 · Simplified Chinese Fork Notes
+# Reynard Browser 客户端分支说明 · iOS Client Fork Notes
 
 [![Build Release](https://github.com/xytxg/reynard-browser-zh/actions/workflows/build-release.yml/badge.svg)](https://github.com/xytxg/reynard-browser-zh/actions/workflows/build-release.yml)
 [![Unsigned IPA checks (main)](https://github.com/xytxg/reynard-browser-zh/actions/workflows/build-unsigned-ipa.yml/badge.svg?branch=main)](https://github.com/xytxg/reynard-browser-zh/actions/workflows/build-unsigned-ipa.yml?query=branch%3Amain)
@@ -14,8 +14,8 @@
 
 本仓库 [xytxg/reynard-browser-zh](https://github.com/xytxg/reynard-browser-zh) 是
 [minh-ton/reynard-browser](https://github.com/minh-ton/reynard-browser)（Reynard，基于 Gecko 的 iOS 浏览器）的
-简体中文维护分支。浏览器本身的设计、Gecko 移植和绝大部分代码来自上游作者 Minh Ton；本分支只做汉化、
-修复与加固、CI 与发布流程。本文只列出能在本仓库文件或提交中核对的内容；文中提交号均为本仓库 `main` 上的提交。
+独立维护分支。原始浏览器架构、Gecko 移植和大部分代码来自上游作者 Minh Ton。
+本分支开发[原生主页、搜索、标签管理和资料库](CLIENT.md)，并维护简体中文资源、兼容性修复、测试与发布流程。
 
 各徽章含义：**Build Release** 是唯一的正式发布流水线（推送 `v*` 标签触发；`main` 的普通推送会被跳过）；
 **Unsigned IPA checks** 是每次推送 `main` 与每个 PR 都会运行的快速检查（本地化、项目安全检查、纯 Swift 测试与语法解析）；
@@ -51,12 +51,13 @@
 | 范围 | 文件 | 条数 | 其中来自本分支 |
 | --- | --- | --- | --- |
 | 应用界面 | `browser/Reynard/Resources/Localizable.xcstrings` | 599（全部有中文） | 48 条为上游目录中没有的键；62 条与上游中文不同（上游 0.25.0 为此前缺少中文的 114 个键补上译文，其中 47 条与本分支已有译文不同，本分支保留原译文；另有 15 条为本分支修订的上游中文）；其余 489 条与上游中文一致（含上游 0.25.0 补上、与本分支原译文相同的 67 条） |
+| 客户端改版 | `browser/Reynard/Resources/BrowserLocalizable.xcstrings` | 18 | 18（独立维护的客户端界面） |
 | 附加组件 | `browser/Reynard/Client/Interface/Addons/AddonLocalizable.xcstrings` | 72 | 0（上游自带中文，本分支只做校验） |
 | 设置 | `browser/Reynard/Client/Interface/Library/Settings/SettingsLocalizable.xcstrings` | 50 | 9（均为上游目录中没有的键） |
 | 网页错误页 | `browser/Reynard/Client/Interface/ContentView/WebContentErrorLocalizable.xcstrings` | 69 | 0（上游 `6c8ca44d`，即本仓库 `de6f0ef1`，随错误页一同带来 Firefox 中文译文；本分支在 `e769b573` 中把该表纳入校验） |
 | 系统权限说明与显示名 | 3 个 `zh-Hans.lproj/InfoPlist.strings`（主应用 7 条、OpenIn 扩展 1 条、Helper 扩展 1 条） | 9 | 9（上游没有这些文件） |
 
-四个字符串表合计 790 条，`InfoPlist.strings` 另有 9 条。本分支的中文工作量以“来自本分支”一列为准，
+五个字符串表合计 808 条，`InfoPlist.strings` 另有 9 条。本分支的中文工作量以“来自本分支”一列为准，
 不应把上游已提供的中文计入。
 
 ### 3. 修复与加固
@@ -170,11 +171,10 @@
 
 ## English
 
-[xytxg/reynard-browser-zh](https://github.com/xytxg/reynard-browser-zh) is the Simplified Chinese maintenance fork of
-[minh-ton/reynard-browser](https://github.com/minh-ton/reynard-browser) (Reynard, a Gecko-based browser for iOS).
-The browser's design, the Gecko port and most of the code come from the upstream author, Minh Ton; this fork adds
-localization, fixes and hardening, and its own CI and release pipeline. Everything below can be checked against a file
-or a commit in this repository; commit hashes refer to this repository's `main`.
+[xytxg/reynard-browser-zh](https://github.com/xytxg/reynard-browser-zh) is an independent iOS client based on
+[minh-ton/reynard-browser](https://github.com/minh-ton/reynard-browser). The original browser architecture, Gecko port
+and most of the code come from Minh Ton. This fork develops the [native home, search, tabs and library](CLIENT.md)
+and maintains Simplified Chinese localization, reliability fixes, tests and release automation.
 
 What the badges mean: **Build Release** is the only formal release pipeline (it runs for pushed `v*` tags; ordinary
 pushes to `main` are skipped); **Unsigned IPA checks** is the quick check run on every push to `main` and every pull
@@ -212,12 +212,13 @@ upstream baseline (`27412b3a`), counted on this repository's sync branch `sync/u
 | Scope | File | Entries | Contributed by this fork |
 | --- | --- | --- | --- |
 | App UI | `browser/Reynard/Resources/Localizable.xcstrings` | 599 (all translated) | 48 keys not in the upstream table; 62 entries differ from upstream's Chinese (upstream 0.25.0 filled 114 keys that had no Chinese; 47 of those differ from the fork's existing translation, which the fork keeps; the other 15 are fork revisions of upstream Chinese); the other 489 match upstream's Chinese (including 67 that upstream 0.25.0 filled with the same text as the fork) |
+| Native redesign | `browser/Reynard/Resources/BrowserLocalizable.xcstrings` | 18 | 18 (client-specific strings) |
 | Add-ons | `browser/Reynard/Client/Interface/Addons/AddonLocalizable.xcstrings` | 72 | 0 (upstream ships Chinese; the fork only validates it) |
 | Settings | `browser/Reynard/Client/Interface/Library/Settings/SettingsLocalizable.xcstrings` | 50 | 9 (all keys not in the upstream table) |
 | Web error pages | `browser/Reynard/Client/Interface/ContentView/WebContentErrorLocalizable.xcstrings` | 69 | 0 (upstream `6c8ca44d`, `de6f0ef1` in this repository, brought Firefox's Chinese with the error pages; the fork added the table to validation in `e769b573`) |
 | Permission prompts and display names | three `zh-Hans.lproj/InfoPlist.strings` (app 7, OpenIn extension 1, Helper extension 1) | 9 | 9 (upstream has no such files) |
 
-The four string tables hold 790 entries, plus 9 in `InfoPlist.strings`. The fork's own translation work is the
+The five string tables hold 808 entries, plus 9 in `InfoPlist.strings`. The fork's own translation work is the
 "Contributed by this fork" column; Chinese already provided upstream should not be counted as the fork's.
 
 ### 3. Fixes and hardening

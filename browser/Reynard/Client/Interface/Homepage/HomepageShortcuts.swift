@@ -12,6 +12,7 @@ final class HomepageShortcuts: UIView {
     private let engineButton = UIButton(type: .system)
     private let searchButton = UIButton(type: .system)
     private let links = UIStackView()
+    private let historyShortcut = Shortcut(section: .history)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -70,7 +71,7 @@ final class HomepageShortcuts: UIView {
         links.distribution = .fillEqually
         addSubview(links)
         for section in LibrarySection.allCases {
-            let shortcut = Shortcut(section: section)
+            let shortcut = section == .history ? historyShortcut : Shortcut(section: section)
             shortcut.addTarget(self, action: #selector(openSection(_:)), for: .touchUpInside)
             links.addArrangedSubview(shortcut)
         }
@@ -112,8 +113,11 @@ final class HomepageShortcuts: UIView {
 
     func apply(isPrivate: Bool) {
         landscape.isPrivate = isPrivate
-        for case let shortcut as Shortcut in links.arrangedSubviews {
-            shortcut.isHidden = isPrivate && shortcut.section == .history
+        if isPrivate, historyShortcut.superview != nil {
+            historyShortcut.removeFromSuperview()
+        } else if !isPrivate, historyShortcut.superview == nil,
+                  let index = LibrarySection.allCases.firstIndex(of: .history) {
+            links.insertArrangedSubview(historyShortcut, at: index)
         }
         tintColor = BrowserStyle.tint(isPrivate: isPrivate)
         title.text = isPrivate ? NSLocalizedString("Private Browsing", comment: "") : "Reynard"

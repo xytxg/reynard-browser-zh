@@ -90,6 +90,7 @@ final class SearchEnginePreferencesViewController: SettingsTableViewController, 
             return
         }
         
+        view.endEditing(true)
         Prefs.SearchSettings.searchEngine = selectedEngine
         tableView.reloadSections(IndexSet(integer: indexPath.section), with: .none)
     }
@@ -111,7 +112,7 @@ final class SearchEnginePreferencesViewController: SettingsTableViewController, 
         
         guard let normalizedTemplate = SearchInput.normalizedTemplate(submittedText) else {
             Prefs.SearchSettings.customSearchTemplate = submittedText
-            Prefs.SearchSettings.searchEngine = .google
+            normalizeSelectedSearchEngine()
             tableView.reloadSections(IndexSet(integer: 0), with: .none)
             return false
         }
@@ -133,7 +134,7 @@ final class SearchEnginePreferencesViewController: SettingsTableViewController, 
         
         guard let normalizedTemplate = SearchInput.normalizedTemplate(editedText) else {
             Prefs.SearchSettings.customSearchTemplate = editedText
-            Prefs.SearchSettings.searchEngine = .google
+            normalizeSelectedSearchEngine()
             tableView.reloadSections(IndexSet(integer: 0), with: .none)
             return
         }
@@ -154,7 +155,7 @@ final class SearchEnginePreferencesViewController: SettingsTableViewController, 
     
     private func clearCustomSearchTemplate(_ textField: UITextField) {
         Prefs.SearchSettings.customSearchTemplate = ""
-        Prefs.SearchSettings.searchEngine = .google
+        normalizeSelectedSearchEngine()
         textField.text = ""
         tableView.reloadSections(IndexSet(integer: 0), with: .none)
     }

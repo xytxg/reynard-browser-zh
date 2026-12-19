@@ -121,7 +121,9 @@ final class SearchOverlayCoordinator {
     
     func addressBar(_ addressBar: AddressBar, didChangeText query: String, previousText: String, isDelete: Bool) {
         browserChrome.addressBar.recordEditForAutocomplete(previousText: previousText, currentText: query, isDelete: isDelete)
-        guard shouldShowSearchSuggestions(in: tabManager.selectedTabMode),
+        // The input method owns the pre-edit text until a candidate is committed.
+        guard !addressBar.hasMarkedText,
+              shouldShowSearchSuggestions(in: tabManager.selectedTabMode),
               !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             clearSuggestions()
             dismissSearch(animated: true)
