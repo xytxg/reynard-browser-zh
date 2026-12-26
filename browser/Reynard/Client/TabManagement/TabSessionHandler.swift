@@ -89,12 +89,11 @@ final class TabSessionHandler {
         
         cancelFaviconUpdate()
         
-        let cachedImage = faviconStore.cachedFavicon(for: tab.url)
-        tab.favicon = cachedImage
+        tab.favicon = faviconStore.cachedFavicon(for: tab.url)
         tabManager.notifyUpdate(for: tab, reason: .favicon)
         
         guard !tab.isPrivate,
-              cachedImage == nil,
+              tab.favicon == nil,
               let url = URLUtils.webURL(from: tab.url) else {
             return
         }
@@ -134,7 +133,8 @@ final class TabSessionHandler {
         faviconTask = nil
         
         guard let tab,
-              tab.url == expectedURL else {
+              tab.url == expectedURL,
+              tab.favicon !== image else {
             return
         }
         
@@ -384,7 +384,21 @@ extension TabSessionHandler: NavigationDelegate {
     }
     
     func onLoadRequest(session: GeckoSession, request: LoadRequest) async -> AllowOrDeny {
-        return await sessionManager.universalLinkManager.decideHandoff(for: request, in: session)
+        let decision = await sessionManager.universalLinkManager.decideHandoff(for: request, in: session)
+        let isUserGestureLoad = decision == .allow
+        && request.target == .current
+        && request.hasUserGesture
+        && !request.isRedirect
+        if isUserGestureLoad {
+            await MainActor.run {
+                guard let tab = self.currentTab(for: session) else {
+                    return
+                }
+                self.tabManager.notifyUpdate(for: tab, reason: .userGestureLoad)
+            }
+        }
+        
+        return decision
     }
     
     func onPreNavigation(session: GeckoSession, request: LoadRequest) async -> AllowOrDeny {
@@ -536,11 +550,6 @@ extension TabSessionHandler: ProgressDelegate {
         
         tab.state.loadingState = .idle
         tabManager.notifyUpdate(for: tab, reason: .loading)
-        tabManager.notifyFinishedLoading(session)
-    }
-    
-    func onReloadCancelled(session: GeckoSession) {
-        tabManager.notifyFinishedLoading(session)
     }
     
     func onProgressChange(session: GeckoSession, progress: Int) {

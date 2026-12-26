@@ -19,7 +19,18 @@ private func expect(_ condition: @autoclosure () -> Bool, _ message: String) thr
 
 @main
 private struct IncomingBrowserURLTests {
+    private static func testSharedText() throws {
+        let text = URL(string: "reynard://open?text=C%2B%2B%20%26%20Swift")!
+        try expect(IncomingBrowserURL.sharedText(text) == "C++ & Swift", "shared text escaping")
+        try expect(IncomingBrowserURL.resolve(text) == nil, "shared text must not be navigable")
+        for raw in ["reynard://open?text=%20", "reynard://other?text=abc",
+                    "reynard://open?text=abc&url=file:///etc", "reynard://open?text=" + String(repeating: "a", count: 4097)] {
+            try expect(IncomingBrowserURL.sharedText(URL(string: raw)!) == nil, "invalid text payload")
+        }
+    }
+
     static func main() throws {
+        try testSharedText()
         try testDirectWebURLs()
         try testWrappedWebURLs()
         try testUnsafeSchemesAreRejected()

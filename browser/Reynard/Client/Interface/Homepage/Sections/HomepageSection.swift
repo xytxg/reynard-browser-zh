@@ -7,13 +7,13 @@
 
 import UIKit
 
-enum HomepageRecommendation: CaseIterable, Hashable {
-    case performance
+nonisolated enum HomepageRecommendation: CaseIterable, Hashable {
     case updateAvailable
+    case performance
     case donation
 }
 
-enum HomepageSection: CaseIterable, Hashable {
+nonisolated enum HomepageSection: CaseIterable, Hashable {
     case recommendation(HomepageRecommendation)
     case privateBrowsing
     case favorites
@@ -21,27 +21,42 @@ enum HomepageSection: CaseIterable, Hashable {
     case recentlyClosedTabs
     
     static var allCases: [HomepageSection] {
-        return [
+        return HomepageRecommendation.allCases.map { .recommendation($0) } + [
             .privateBrowsing,
             .favorites,
             .frequentlyVisited,
             .recentlyClosedTabs,
-        ] + HomepageRecommendation.allCases.map { .recommendation($0) }
+        ]
+    }
+    
+    var isSiteSection: Bool {
+        switch self {
+        case .favorites, .frequentlyVisited, .recentlyClosedTabs:
+            return true
+        case .recommendation, .privateBrowsing:
+            return false
+        }
     }
 }
 
+nonisolated enum HomepageItem: Hashable {
+    case recommendation(HomepageRecommendation)
+    case privateBrowsing
+    case favorite(guid: String)
+    case frequentlyVisitedSite(URL)
+    case recentlyClosedTab(UUID)
+}
+
 protocol HomepageSectionDelegate: AnyObject {
-    func homepageSection(_ viewController: UIViewController, didRequestOpenURL url: URL, disposition: TabOpenDisposition)
-    func homepageSection(
-        _ viewController: UIViewController,
-        didRequestShareURL url: URL,
-        sourceView: UIView
-    )
-    func homepageSection(_ viewController: UIViewController, didRequestHideFromSuggestions siteID: Int64)
-    func homepageSection(_ viewController: UIViewController, didSelectRecentlyClosedTab id: UUID)
-    func homepageSectionDidSelectSettings(_ viewController: UIViewController)
-    func homepageSection(_ viewController: UIViewController, didSelectFolder folder: BookmarkFolderSnapshot)
+    var homepageShouldDeferLoadingContentUntilKeyboardAnimatesIn: Bool { get }
+    
+    func homepageDidRequestOpenURL(_ url: URL, disposition: TabOpenDisposition)
+    func homepageDidRequestShareURL(_ url: URL, sourceView: UIView)
+    func homepageDidRequestHideFromSuggestions(siteID: Int64)
+    func homepageDidSelectRecentlyClosedTab(id: UUID)
     func homepageDidRequestSearch()
     func homepageDidSelectLibrary(_ section: LibrarySection)
+    func homepageDidSelectSettings()
+    func homepageDidSelectFolder(_ folder: BookmarkFolderSnapshot)
     func homepageDidStartScrolling()
 }

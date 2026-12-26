@@ -51,8 +51,6 @@ final class BrowserPreferences {
             // JIT
             key("JITSettings", "isJITEnabled"): false,
             
-            // Experimental
-            
             // Compatibility
             key("CompatibilitySettings", "androidUserAgentDomains"): [],
             key("CompatibilitySettings", "useAndroidUserAgent"): true,
@@ -65,6 +63,7 @@ final class BrowserPreferences {
             // Developer
             key("DeveloperSettings", "remoteDebuggingEnabled"): false,
             key("DeveloperSettings", "remoteDebuggingPort"): 6000,
+            key("DeveloperSettings", "jitWithLoopbackVPNEnabled"): false,
             
             // Browsing
             key("BrowsingSettings", "requestDesktopWebsite"): UIDevice.current.userInterfaceIdiom == .pad,
@@ -768,6 +767,23 @@ final class BrowserPreferences {
             }
         }
         
+        static var wallpaperUsesLightForeground: Bool? {
+            get {
+                switch prefs.integer(forSetting: "HomepageSettings", key: "wallpaperForeground") {
+                case 1:
+                    return true
+                case 2:
+                    return false
+                default:
+                    return nil
+                }
+            }
+            set {
+                let rawValue = newValue.map { $0 ? 1 : 2 } ?? 0
+                prefs.set(rawValue, forSetting: "HomepageSettings", key: "wallpaperForeground")
+            }
+        }
+        
         static var donationRecommendationShowTime: Date {
             get {
                 return Date(timeIntervalSince1970: prefs.double(forSetting: "HomepageSettings", key: "donationRecommendationShowTime"))
@@ -1020,6 +1036,15 @@ final class BrowserPreferences {
                 prefs.set(newValue, forSetting: "DeveloperSettings", key: "remoteDebuggingPort")
             }
         }
+        
+        static var jitWithLoopbackVPNEnabled: Bool {
+            get {
+                return prefs.bool(forSetting: "DeveloperSettings", key: "jitWithLoopbackVPNEnabled")
+            }
+            set {
+                prefs.set(newValue, forSetting: "DeveloperSettings", key: "jitWithLoopbackVPNEnabled")
+            }
+        }
     }
     
     // MARK: - Appearance
@@ -1151,6 +1176,9 @@ final class BrowserPreferences {
             }
             set {
                 prefs.set(hasPairingFile && newValue, forSetting: "JITSettings", key: "isJITEnabled")
+                DispatchQueue.main.async {
+                    NotificationCenter.default.post(name: .homepageSettingsDidChange, object: nil)
+                }
             }
         }
     }

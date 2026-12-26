@@ -153,7 +153,7 @@ final class SitePermissionStore {
             databaseURL: directoryURL.appendingPathComponent("SitePermissions", isDirectory: false)
         )
         
-        stateQueue.sync {
+        stateQueue.async { [self] in
             prepareStorageLocked()
             openDatabaseLocked()
             configureDatabaseLocked()

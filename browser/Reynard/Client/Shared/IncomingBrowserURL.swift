@@ -24,6 +24,16 @@ enum IncomingBrowserURL {
         return wrappedURL
     }
 
+    // Shared text is a search term only. Never interpret it as a navigation scheme.
+    nonisolated static func sharedText(_ url: URL) -> String? {
+        guard url.scheme?.lowercased() == "reynard", url.host == "open",
+              let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+              items.count == 1, items.first?.name == "text",
+              let text = items.first?.value?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.isEmpty, text.utf8.count <= 4096 else { return nil }
+        return text
+    }
+
     nonisolated static func firstResolvedURL(in incomingURLs: [URL]) -> URL? {
         return incomingURLs
             .compactMap(resolve)

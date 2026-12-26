@@ -20,6 +20,7 @@ final class HomepageFaviconLoader {
     }
     
     func loadIcon(for url: URL) {
+        guard representedURL != url else { return }
         generation &+= 1
         let request = generation
         representedURL = url
@@ -31,7 +32,8 @@ final class HomepageFaviconLoader {
         
         applyFallbackIcon()
         Self.faviconStore.readCachedPresentation(for: url) { [weak self] presentation in
-            guard let self, self.generation == request, self.representedURL == url, let presentation else { return }
+            guard let self, self.generation == request, self.representedURL == url else { return }
+            guard let presentation else { self.representedURL = nil; return }
             self.updateIcon(presentation.image, nil, presentation.shouldInset)
         }
     }

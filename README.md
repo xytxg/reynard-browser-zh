@@ -1,17 +1,19 @@
 <img width="100" height="100" src="https://github.com/user-attachments/assets/1c42dda2-b778-4342-9f94-8f852c3ad652" />
 
-# Reynard Browser ZH · iOS 原生浏览器
+# Reynard Browser ZH
 
-**从主页开始搜索，在几十个标签中找回刚才那一页。** 这个独立维护的 iOS 客户端基于 [Reynard Browser](https://github.com/minh-ton/reynard-browser)，沿用 Firefox Gecko、WebExtension 与 JIT 架构，提供简体中文和英文界面。
+基于 Firefox Gecko 的 iOS 浏览器，支持 Firefox 扩展、中文搜索和多窗口标签管理。本项目是 [Reynard Browser](https://github.com/minh-ton/reynard-browser) 的非官方简体中文维护分支，兼容目标为 iOS 13 及以上。
 
-- **主页**　点搜索框开始输入，点右侧引擎名称切换搜索服务。书签、历史记录、下载和设置都在下方。
-- **标签总览**　按标题、域名和路径组合查找。用「重复页面」和「正在播放」筛选当前窗口里的标签。
-- **隐私**　普通和无痕窗口使用不同的主题色。地址栏可单独关闭在线搜索建议。
-- **资料库**　在设置中搜索「地址栏」「壁纸」或 JIT，在下载中按状态、文件名和来源网站筛选。
+**[下载正式版](https://github.com/xytxg/reynard-browser-zh/releases/latest) · [安装指南](README.zh-CN.md) · [功能说明](docs/CLIENT.md) · [版本记录](CHANGELOG.md) · [构建状态](https://github.com/xytxg/reynard-browser-zh/actions)**
 
-[查看改版操作指南和测试范围](docs/CLIENT.md) · 以下正式版链接指向最近一次发布，改版分支的测试包见对应的 Actions 构建。
+| 功能 | 使用方式 |
+| --- | --- |
+| 首页与搜索 | 直接切换搜索引擎，中文输入法选词时暂停补全。 |
+| 标签管理 | 按标题、域名或路径搜索，筛选重复页面和正在播放音频的标签。 |
+| 资料库 | 搜索设置项，按下载状态、文件名或来源网站查找文件。 |
+| 隐私与更新 | 无痕标签不写入会话存档。应用内更新检查中文分支的发布包并校验 SHA-256。 |
 
-**[下载正式版](https://github.com/xytxg/reynard-browser-zh/releases/latest)** · **[中文使用说明](README.zh-CN.md)** · **[本分支与上游差异](docs/FORK.md)** · **[更新日志](CHANGELOG.md)** · **[GitHub Actions](https://github.com/xytxg/reynard-browser-zh/actions)**
+普通侧载请选择 **Reynard.ipa**，签名时保留 App 扩展。TrollStore 和越狱环境请查看[安装说明](README.zh-CN.md)。测试构建与正式版可能存在差异，详见[分支维护记录](docs/FORK.md)。
 
 > [!IMPORTANT]
 > 本项目处于实验阶段。CI 编译通过不代表所有 iOS 设备或侧载方法均已实机验证；未签名安装包不能直接在普通 iOS 环境安装。源码来自原作者 [minh-ton/reynard-browser](https://github.com/minh-ton/reynard-browser)，相关署名及开源许可保持不变。

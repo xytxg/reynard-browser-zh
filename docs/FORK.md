@@ -23,7 +23,7 @@
 
 ### 1. 同步方式与当前基线
 
-本分支与上游**没有共享 Git 历史**。每次同步把上游新提交用 `git format-patch` 导出，再以 `git am -3`
+本分支与上游**没有共享 Git 历史**。此前同步把上游新提交用 `git format-patch` 导出，再以 `git am -3`
 应用到同步分支（`sync/upstream-*`），保留上游作者与提交信息；需要本分支改动的提交在提交信息末尾加
 `[reynard-browser-zh]` 注记。同步分支先由 **Build three unsigned IPA variants** 完整构建三个安装包，
 通过后经 Pull Request 合并到 `main`，再推送 `vX.Y.Z-zh.N` 标签由 **Build Release** 发布。
@@ -33,11 +33,11 @@
 | 字段 | 值 |
 | --- | --- |
 | 上游仓库 | `https://github.com/minh-ton/reynard-browser` |
-| 已合并到的上游提交 | `e168b57d07233bda5258304f774c8598a63f108c`（Reynard 0.25.0 之后的 `main`；其中 `1be4fb1` 标签栏重做暂未引入） |
-| 上一次基线 | `27412b3a9ddc6fae0ae6e7f784f96ef00d15e43a`（Reynard 0.25.0，v0.25.0-zh.1） |
-| Gecko | `FIREFOX_162_0_RELEASE`，固定提交 `e1faf9f52600559fe0ac1366c4f05c58cf746cd7` |
-| 合并日期 | 2026-12-15（同步分支 `sync/upstream-emoji-600`） |
-| 方式 | `6114ed61..25aa6da1`、`25aa6da1..55919a66`、`55919a66..860bb6f4`、`860bb6f4..6e84bfca`、`6e84bfca..e5276402`、`e5276402..072dc3a5`、`072dc3a5..8ded3486`、`8ded3486..bade4045`、`bade4045..fde6cbfe`、`fde6cbfe..337bc701`、`337bc701..a48d085e`、`a48d085e..50af2523`、`50af2523..27412b3a`、`27412b3a..e168b57`（跳过 `1be4fb1`）十四段 `git format-patch` + `git am -3` |
+| 已合并到的上游提交 | `5c10e7077c0d51a7d9c52acc7da76957d406a655`（0.26.1 之后，已合入标签栏重做） |
+| 上一次基线 | `e168b57d07233bda5258304f774c8598a63f108c`（v0.25.0-zh.2） |
+| Gecko | `FIREFOX_162_0_2_RELEASE`，固定提交 `240969af5975604545e2a230c17bcb3868808f45` |
+| 合并日期 | 2026-12-27 |
+| 方式 | 基于 `7143ada` 三方合并，纳入 `1be4fb1` 与 `e168b57..5c10e70` 的客户端和内核更新。保留本分支的 CI、更新源和安全校验。 |
 
 各版本的同步内容见 [`CHANGELOG.md`](../CHANGELOG.md)。
 
@@ -45,7 +45,7 @@
 
 当 iOS 首选语言为简体中文时自动使用中文，英文资源保留。数字由
 `node tools/tests/validate-localizations.js` 输出，并与上游同一基线（`27412b3a`）的同名字符串表逐键比对得出
-（统计时本仓库为同步分支 `sync/upstream-0.25.0`；上游表中值为空的 `zh-Hans` 按“缺少中文”计）。校验脚本会检查每个键都有 `zh-Hans` 译文、占位符一致，
+（以下为历史统计，当前总数以校验脚本为准。统计时本仓库为同步分支 `sync/upstream-0.25.0`；上游表中值为空的 `zh-Hans` 按“缺少中文”计）。校验脚本会检查每个键都有 `zh-Hans` 译文、占位符一致，
 以及源码中 `NSLocalizedString` 的键都已收录。
 
 | 范围 | 文件 | 条数 | 其中来自本分支 |
@@ -144,7 +144,7 @@
 | iOS 13 兼容 | 发布包最低系统 iOS 13.0。额外的运行时可用性补丁：`NativeLayerCA.mm` 的 iOS 14/15 接口加 `@available` 保护；Firefox 156 起使用的 iOS 14 HDR 色彩空间常量加保护；Gecko 链接时显式加入 `libclang_rt.ios.a`，使可用性检查在新 SDK 下正常工作；私有类 `_UIContextMenuStyle` 改为弱链接（`API_AVAILABLE(ios(14.0))`）；私有函数 `_UIUpdateRequestActivate`/`_UIUpdateRequestDeactivate` 弱链接并在调用前检查；私有类 `_UIPortalView`、`_UIParallaxTransitionPanGestureRecognizer` 弱链接并在使用前检查。 | `patches/zz-compat/iOS13RuntimeAvailability.patch`（`46a3d127`、`44387bc9`、`e967e530`）；`tools/development/build-gecko.sh`（`0fca4e07`）；`browser/Reynard/Bridging/UIKit+Private.h`（`980335dc`、`eedf183d`、`e9313885`） |
 | iOS 27 SDK 检查 | 上游自 `40bb028a` 起改用 Xcode 27.2 构建并关闭部署目标检查；本分支发布包仍用 Xcode 26 构建、保持 iOS 13 目标，另用 Xcode 27 单独编译（含重新构建 ZIPFoundation，因为 `.swiftmodule` 只能被同版本编译器加载）并检查 iOS 27 SDK 加载命令；打包时把无扩展名的 `XUL` 规范化为 `XUL.dylib`。上游同期改写的分段构建工作流未采用，本分支沿用自己的分段续编（见下文）。 | `06d0c4ed`、`74e4a986`；`tools/release/create-unsigned-ipa.sh`、`tools/release/verify-unsigned-ipa.py` |
 | AppleVT（VideoToolbox） | 把 iOS 17 解码器键与 iOS 17.4 编码器键的引用放进对应的运行时可用性分支，不再在 iOS 13 上引用。 | `patches/dom/media/platforms/apple/AppleVTDecoder.cpp.patch`、`AppleVTEncoder.cpp.patch`（`bba67053`） |
-| JIT 开发者磁盘映像（DDI） | 上游从 `github.com/doronz88/DeveloperDiskImage/raw/refs/heads/main` 下载且不校验哈希；本分支固定到 `doronz88/DeveloperDiskImage` 修订 `6eae353ae694bda1c421d4a3eee5459ae59c99a1`，只允许 `raw.githubusercontent.com`，Cryptex（iOS 26.4+，5 个文件）与 Personalized（iOS 26.4 以下，3 个文件）均校验大小与 SHA-256，失败即清理。 | `browser/Reynard/JIT/RPPairing/DDIManager.swift`（`e967e530`、`23abe1c2`、`3b69b2eb`） |
+| JIT 开发者磁盘映像（DDI） | 上游从 `github.com/doronz88/DeveloperDiskImage/raw/refs/heads/main` 下载且不校验哈希；本分支固定到 `doronz88/DeveloperDiskImage` 修订 `6eae353ae694bda1c421d4a3eee5459ae59c99a1`，只允许 `raw.githubusercontent.com`，Cryptex（iOS 26.4+，5 个文件）与 Personalized（iOS 26.4 以下，3 个文件）均校验大小与 SHA-256，失败即清理。 | `browser/Reynard/JIT/Pairing/DDIManager.swift`（`e967e530`、`23abe1c2`、`3b69b2eb`） |
 | ZIP 读取 | 上游用 ZIPFoundation 读取附加组件图标与导入文件，自 `40bb028a` 起由 `tools/development/build-deps.sh` 从固定提交 `e7048f05`（0.9.21）编译为静态库；本分支所有不可信 ZIP 都经 `BoundedZipArchive` 读取（见第 3 节第 13、14 条），项目安全检查断言该固定提交，ZIP 限制测试使用同一版本。上游从 `Reynard.xcconfig` 删除 `SWIFT_OBJC_BRIDGING_HEADER` 不影响本分支：6 个 Swift 目标配置在工程文件中仍各自设置桥接头（含 `UIKit+Private.h`），并由安全检查断言。 | `BoundedZipArchive.swift`（`d4831742`、`e3c210d2`）、`tools/tests/validate-project-safety.js` |
 | 越狱包依赖 | 打包时下载的上游 0.10.0 IPA 及从中取出的 `libswift_Concurrency.dylib` 均固定 SHA-256。 | `tools/release/create-ipa.sh`（`3a9aa1c2`） |
 | 更新 / 下载 | 见第 3 节 1–6 条。 | 同上 |
@@ -194,11 +194,11 @@ The current baseline is recorded in [`.github/upstream-sync.json`](../.github/up
 | Field | Value |
 | --- | --- |
 | Upstream repository | `https://github.com/minh-ton/reynard-browser` |
-| Upstream commit merged up to | `e168b57d07233bda5258304f774c8598a63f108c` (`main` after Reynard 0.25.0; the `1be4fb1` tab bar redesign is not applied yet) |
-| Previous baseline | `27412b3a9ddc6fae0ae6e7f784f96ef00d15e43a` (Reynard 0.25.0, v0.25.0-zh.1) |
-| Gecko | `FIREFOX_162_0_RELEASE`, pinned commit `e1faf9f52600559fe0ac1366c4f05c58cf746cd7` |
-| Integration date | 2026-12-15 (sync branch `sync/upstream-emoji-600`) |
-| Method | `git format-patch` + `git am -3` in fourteen ranges: `6114ed61..25aa6da1`, `25aa6da1..55919a66`, `55919a66..860bb6f4`, `860bb6f4..6e84bfca`, `6e84bfca..e5276402`, `e5276402..072dc3a5`, `072dc3a5..8ded3486`, `8ded3486..bade4045`, `bade4045..fde6cbfe`, `fde6cbfe..337bc701`, `337bc701..a48d085e`, `a48d085e..50af2523`, `50af2523..27412b3a`, `27412b3a..e168b57` (skipping `1be4fb1`) |
+| Upstream commit merged up to | `5c10e7077c0d51a7d9c52acc7da76957d406a655` (after 0.26.1, including the tab bar redesign) |
+| Previous baseline | `e168b57d07233bda5258304f774c8598a63f108c` (v0.25.0-zh.2) |
+| Gecko | `FIREFOX_162_0_2_RELEASE`, pinned commit `240969af5975604545e2a230c17bcb3868808f45` |
+| Integration date | 2026-12-27 |
+| Method | Three-way tree merge from `7143ada`, including `1be4fb1` and the client and engine changes in `e168b57..5c10e70`. Local CI, update sources and safety checks retained. |
 
 What each sync brought in is listed in [`CHANGELOG.md`](../CHANGELOG.md) (in Chinese).
 
@@ -206,7 +206,7 @@ What each sync brought in is listed in [`CHANGELOG.md`](../CHANGELOG.md) (in Chi
 
 The app switches to Simplified Chinese when it is the preferred iOS language; English resources are kept. The numbers
 come from `node tools/tests/validate-localizations.js` and from a key-by-key comparison with the same string tables at the
-upstream baseline (`27412b3a`), counted on this repository's sync branch `sync/upstream-0.25.0` (an empty upstream `zh-Hans` value counts as missing). The script checks that every key has a
+upstream baseline (`27412b3a`), historical counts on this repository's sync branch `sync/upstream-0.25.0` (an empty upstream `zh-Hans` value counts as missing). The script checks that every key has a
 `zh-Hans` value with matching placeholders and that every `NSLocalizedString` key used in the source is in a table.
 
 | Scope | File | Entries | Contributed by this fork |
@@ -338,7 +338,7 @@ pushes to `main`.
 | iOS 13 compatibility | Shipping packages target iOS 13.0. Extra runtime-availability patches: `@available` guards for iOS 14/15 APIs in `NativeLayerCA.mm`; a guard for the iOS 14 HDR color-space constants used since Firefox 156; `libclang_rt.ios.a` linked explicitly into Gecko so availability checks work with newer SDKs; the private `_UIContextMenuStyle` class weak-linked (`API_AVAILABLE(ios(14.0))`); the private `_UIUpdateRequestActivate`/`_UIUpdateRequestDeactivate` functions weak-linked and checked before use; the private `_UIPortalView` and `_UIParallaxTransitionPanGestureRecognizer` classes weak-linked and checked before use. | `patches/zz-compat/iOS13RuntimeAvailability.patch` (`46a3d127`, `44387bc9`, `e967e530`); `tools/development/build-gecko.sh` (`0fca4e07`); `browser/Reynard/Bridging/UIKit+Private.h` (`980335dc`, `eedf183d`, `e9313885`) |
 | iOS 27 SDK checks | Upstream builds with Xcode 27.2 since `40bb028a` and turns off the deployment-target diagnostic; this fork still builds packages with Xcode 26 at the iOS 13 target, and a separate Xcode 27 build (which rebuilds ZIPFoundation, since a `.swiftmodule` only loads in the compiler that made it) checks the iOS 27 SDK load commands; packaging renames the extensionless `XUL` to `XUL.dylib`. Upstream's rewritten staged build workflow is not adopted; the fork keeps its own resumable passes (below). | `06d0c4ed`, `74e4a986`; `tools/release/create-unsigned-ipa.sh`, `tools/release/verify-unsigned-ipa.py` |
 | AppleVT (VideoToolbox) | References to the iOS 17 decoder key and iOS 17.4 encoder keys are moved inside their runtime-availability branches, so iOS 13 never touches them. | `patches/dom/media/platforms/apple/AppleVTDecoder.cpp.patch`, `AppleVTEncoder.cpp.patch` (`bba67053`) |
-| JIT Developer Disk Image (DDI) | Upstream downloads from `github.com/doronz88/DeveloperDiskImage/raw/refs/heads/main` without hash checks; this fork pins `doronz88/DeveloperDiskImage` at revision `6eae353ae694bda1c421d4a3eee5459ae59c99a1`, allows only `raw.githubusercontent.com`, and verifies size and SHA-256 of both the Cryptex set (iOS 26.4+, 5 files) and the Personalized set (below iOS 26.4, 3 files), deleting them on failure. | `browser/Reynard/JIT/RPPairing/DDIManager.swift` (`e967e530`, `23abe1c2`, `3b69b2eb`) |
+| JIT Developer Disk Image (DDI) | Upstream downloads from `github.com/doronz88/DeveloperDiskImage/raw/refs/heads/main` without hash checks; this fork pins `doronz88/DeveloperDiskImage` at revision `6eae353ae694bda1c421d4a3eee5459ae59c99a1`, allows only `raw.githubusercontent.com`, and verifies size and SHA-256 of both the Cryptex set (iOS 26.4+, 5 files) and the Personalized set (below iOS 26.4, 3 files), deleting them on failure. | `browser/Reynard/JIT/Pairing/DDIManager.swift` (`e967e530`, `23abe1c2`, `3b69b2eb`) |
 | ZIP reading | Upstream reads add-on icons and imported files with ZIPFoundation, built since `40bb028a` as a static library from pinned commit `e7048f05` (0.9.21) by `tools/development/build-deps.sh`; in this fork every untrusted ZIP goes through `BoundedZipArchive` (items 13 and 14 in section 3), the project safety check asserts the pinned commit, and the ZIP limit tests use the same version. Upstream removing `SWIFT_OBJC_BRIDGING_HEADER` from `Reynard.xcconfig` does not affect the fork: the 6 Swift target configurations still set the bridging header (which imports `UIKit+Private.h`) in the project file, which the safety check asserts. | `BoundedZipArchive.swift` (`d4831742`, `e3c210d2`), `tools/tests/validate-project-safety.js` |
 | Jailbroken package dependency | The upstream 0.10.0 IPA downloaded at packaging time and the `libswift_Concurrency.dylib` extracted from it are pinned by SHA-256. | `tools/release/create-ipa.sh` (`3a9aa1c2`) |
 | Updates / downloads | See items 1–6 in section 3. | As above |

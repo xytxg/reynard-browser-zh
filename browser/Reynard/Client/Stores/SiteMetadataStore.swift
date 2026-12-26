@@ -91,7 +91,7 @@ final class SiteMetadataStore {
             indexURL: directoryURL.appendingPathComponent(Self.indexFileName, isDirectory: false)
         )
         
-        stateQueue.sync {
+        stateQueue.async { [self] in
             prepareStorageLocked()
             loadRecordsLocked()
         }

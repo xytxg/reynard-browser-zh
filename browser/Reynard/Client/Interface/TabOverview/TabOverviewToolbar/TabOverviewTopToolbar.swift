@@ -32,6 +32,8 @@ final class TabOverviewTopToolbar: UIView {
     private lazy var actionButtonStackView = UIStackView(arrangedSubviews: [clearTabsButton, searchButton, addTabButton, doneButton])
     private lazy var liquidGlassActionToolbar = makeLiquidGlassActionToolbar()
     private let tabModeControl = UISegmentedControl(items: [NSLocalizedString("Private", comment: ""), NSLocalizedString("0 Tabs", comment: "")])
+    private var clearTabsMenuMode: Int?
+    private var clearTabsMenuTabCount: Int?
     
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -56,7 +58,14 @@ final class TabOverviewTopToolbar: UIView {
             String.localizedStringWithFormat(NSLocalizedString("%d Tabs", comment: "Tab count"), tabCount),
             forSegmentAt: TabOverview.Mode.regularTabs.rawValue
         )
+        doneButton.setActionEnabled(hasVisibleTab)
+        if #available(iOS 26.0, *) {
+            liquidGlassActionToolbar.items?.last?.isEnabled = hasVisibleTab
+        }
         let menuMode = tabModeControl.selectedSegmentIndex
+        guard visibleTabCount != clearTabsMenuTabCount || menuMode != clearTabsMenuMode else { return }
+        clearTabsMenuTabCount = visibleTabCount
+        clearTabsMenuMode = menuMode
         let clearTabsMenu = TabOverviewClearTabsMenu.make(
             tabCount: visibleTabCount,
             onClearTabs: { [weak self] in
@@ -69,11 +78,7 @@ final class TabOverviewTopToolbar: UIView {
             }
         )
         clearTabsButton.installMenu(clearTabsMenu)
-        doneButton.setActionEnabled(hasVisibleTab)
-        if #available(iOS 26.0, *) {
-            liquidGlassActionToolbar.items?.first?.menu = clearTabsMenu
-            liquidGlassActionToolbar.items?.last?.isEnabled = hasVisibleTab
-        }
+
     }
     
     private func configureAppearance() {

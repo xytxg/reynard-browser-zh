@@ -121,6 +121,12 @@ final class FaviconStore {
     private var activeRequests: [String: Request] = [:]
     // All metadata and image access below is serialized by stateQueue.
     private var lastPrunedDay: Date?
+    // NSCache is thread-safe. UI callers only consult memory, never wait for SQLite or decoding.
+    private let memoryKeys: NSCache<NSString, NSString> = {
+        let keys = NSCache<NSString, NSString>()
+        keys.countLimit = 192
+        return keys
+    }()
     private let memoryImages: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
         cache.countLimit = 96
@@ -146,7 +152,7 @@ final class FaviconStore {
             databaseURL: directoryURL.appendingPathComponent(Self.databaseName, isDirectory: false)
         )
         
-        stateQueue.sync {
+        stateQueue.async { [self] in
             prepareStorageLocked()
             openDatabaseLocked()
             configureDatabaseLocked()
@@ -176,9 +182,12 @@ final class FaviconStore {
     }
 
     func cachedFavicon(for pageURL: URL) -> UIImage? {
-        stateQueue.sync {
-            cachedAssociationImageLocked(for: pageURL, now: Date())?.image
+        for key in faviconLookupKeys(for: pageURL) {
+            if let imageKey = memoryKeys.object(forKey: key as NSString) {
+                return memoryImages.object(forKey: imageKey)
+            }
         }
+        return nil
     }
     
     func cachedFavicon(for pageURLString: String?) -> UIImage? {
@@ -209,9 +218,12 @@ final class FaviconStore {
             return nil
         }
         
-        if let cachedImage = cachedFavicon(for: pageURL) {
-            return cachedImage
+        if let cachedImage = cachedFavicon(for: pageURL) { return cachedImage }
+        let stored: UIImage? = await withCheckedContinuation { continuation in
+            readCachedFavicon(for: pageURL) { continuation.resume(returning: $0) }
         }
+        if let stored { return stored }
+        guard !Task.isCancelled else { return nil }
         
         let requestKey = requestScopeKey(for: pageURL)
         let task = stateQueue.sync { () -> Task<UIImage?, Never> in
@@ -260,6 +272,7 @@ final class FaviconStore {
             self.activeRequests.values.forEach { $0.task.cancel() }
             self.activeRequests.removeAll()
             
+            self.memoryKeys.removeAllObjects()
             self.memoryImages.removeAllObjects()
             let imageKeys = self.fetchImageKeysLocked()
             _ = self.executeLocked(
@@ -389,6 +402,7 @@ final class FaviconStore {
         }
         
         _ = updateTimestampsLocked(scopeKey: association.scopeKey, imageKey: association.imageKey, now: now)
+        memoryKeys.setObject(association.imageKey as NSString, forKey: association.scopeKey as NSString)
         return (association: association, image: image)
     }
     
@@ -570,6 +584,7 @@ final class FaviconStore {
                 return nil
             }
             
+            memoryKeys.setObject(imageKey as NSString, forKey: scopeKey as NSString)
             return image
         }
     }
@@ -609,8 +624,12 @@ final class FaviconStore {
             _ = executeLocked("ROLLBACK TRANSACTION;")
             return
         }
+        if let cg = remoteImage.image.cgImage {
+            memoryImages.setObject(remoteImage.image, forKey: imageKey as NSString, cost: cg.bytesPerRow * cg.height)
+            memoryKeys.setObject(imageKey as NSString, forKey: scopeKey as NSString)
+        }
     }
-    
+
     // MARK: - Cache Maintenance
     
     private func pruneExpiredEntriesLocked(now: Date) {
@@ -924,7 +943,9 @@ final class FaviconStore {
             return []
         }
         
-        let pathComponents = pageURL.path.split(separator: "/").map(String.init)
+        // Bound the number and size of parent-path keys for deeply nested URLs.
+        guard pageURL.path.utf8.count <= 4096 else { return [origin] }
+        let pathComponents = pageURL.path.split(separator: "/").prefix(32).map(String.init)
         guard !pathComponents.isEmpty else {
             return [origin]
         }

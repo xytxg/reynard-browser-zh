@@ -32,21 +32,21 @@ final class OpenInViewController: UIViewController {
         }
         
         hasStartedOpenFlow = true
-        openSharedLinkInBrowser()
+        openSharedContentInBrowser()
     }
     
-    private func openSharedLinkInBrowser() {
-        extractSharedURL { [weak self] sharedURL in
+    private func openSharedContentInBrowser() {
+        extractSharedInput { [weak self] sharedInput in
             guard let self else {
                 return
             }
             
-            guard let sharedURL else {
-                self.finishWithError(message: "No link was provided.")
+            guard let sharedInput else {
+                self.finishWithError(message: "No link or text was provided.")
                 return
             }
             
-            guard let browserURL = self.browserOpenURL(for: sharedURL) else {
+            guard let browserURL = self.browserOpenURL(for: sharedInput) else {
                 self.finishWithError(message: "Unable to open Reynard.")
                 return
             }
@@ -55,7 +55,7 @@ final class OpenInViewController: UIViewController {
         }
     }
     
-    private func extractSharedURL(completion: @escaping (URL?) -> Void) {
+    private func extractSharedInput(completion: @escaping (String?) -> Void) {
         let inputItems = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
         let providers = inputItems.flatMap { $0.attachments ?? [] }
         
@@ -64,7 +64,23 @@ final class OpenInViewController: UIViewController {
             urlProvider.loadItem(forTypeIdentifier: urlTypeIdentifier, options: nil) { item, _ in
                 let sharedURL = (item as? URL) ?? (item as? NSURL as URL?)
                 DispatchQueue.main.async {
-                    completion(sharedURL)
+                    guard let sharedURL, let scheme = sharedURL.scheme?.lowercased(),
+                          ["http", "https"].contains(scheme), sharedURL.host?.isEmpty == false else {
+                        completion(nil)
+                        return
+                    }
+                    completion(sharedURL.absoluteString)
+                }
+            }
+            return
+        }
+        
+        let textTypeIdentifier = kUTTypePlainText as String
+        if let textProvider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(textTypeIdentifier) }) {
+            textProvider.loadItem(forTypeIdentifier: textTypeIdentifier, options: nil) { item, _ in
+                let sharedText = item as? String
+                DispatchQueue.main.async {
+                    completion(sharedText)
                 }
             }
             return
@@ -73,18 +89,15 @@ final class OpenInViewController: UIViewController {
         completion(nil)
     }
     
-    private func browserOpenURL(for sharedURL: URL) -> URL? {
-        guard let scheme = sharedURL.scheme?.lowercased(),
-              scheme == "http" || scheme == "https",
-              let host = sharedURL.host,
-              !host.isEmpty,
-              var components = URLComponents(string: "reynard://open") else {
+    private func browserOpenURL(for sharedInput: String) -> URL? {
+        guard var components = URLComponents(string: "reynard://open") else {
             return nil
         }
         
-        components.queryItems = [
-            URLQueryItem(name: "url", value: sharedURL.absoluteString)
-        ]
+        let url = URL(string: sharedInput)
+        let isWebLink = ["http", "https"].contains(url?.scheme?.lowercased() ?? "") && url?.host?.isEmpty == false
+        guard isWebLink || sharedInput.utf8.count <= 4096 else { return nil }
+        components.queryItems = [URLQueryItem(name: isWebLink ? "url" : "text", value: sharedInput)]
         return components.url
     }
     
@@ -92,7 +105,6 @@ final class OpenInViewController: UIViewController {
         let defaultSelector = NSSelectorFromString("defaultWorkspace")
         let openSelector = NSSelectorFromString("openSensitiveURL:withOptions:")
         if let cls = NSClassFromString("LSApplicationWorkspace"),
-        (cls as AnyObject).responds(to: defaultSelector),
         let workspace = (cls as AnyObject).perform(defaultSelector)?.takeUnretainedValue(),
         workspace.responds(to: openSelector) {
             _ = workspace.perform(openSelector, with: url, with: nil as NSDictionary?)
@@ -103,8 +115,8 @@ final class OpenInViewController: UIViewController {
         let selector = NSSelectorFromString("openURL:")
         var responder: UIResponder? = self
         while let r = responder {
-            if r is UIApplication, r.responds(to: selector) {
-                _ = r.perform(selector, with: url)
+            if r is UIApplication {
+                r.perform(selector, with: url)
                 extensionContext?.completeRequest(returningItems: nil)
                 return
             }

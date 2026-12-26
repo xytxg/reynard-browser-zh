@@ -77,7 +77,43 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
         BrowserWindowManager.shared.moveTab(withID: tabID, to: self, at: destinationIndex)
     }
     
+    func arrangeTabs(by arrangement: TabArrangement, mode: TabMode) {
+        toolbarController.reset()
+        tabManager.arrangeTabs(by: arrangement, mode: mode)
+    }
+    
+    func closeTabs(otherThan tab: Tab) {
+        toolbarController.reset()
+        let isTabOverviewActive = tabOverview.isPresented || tabOverview.isTransitionRunning
+        if !isTabOverviewActive, tabManager.selectedTab !== tab {
+            tabManager.selectTab(tab)
+        }
+        
+        let otherTabs = tabManager.tabs(for: tab.mode).filter { $0 !== tab }
+        otherTabs.reversed().forEach { tabManager.removeTab($0, behavior: .none) }
+    }
+    
+    // MARK: - TabBarDropSessionTracking
+    
+    func beginTrackingDropSession(_ session: UIDropSession) {
+        tabBarDropSessions.insert(ObjectIdentifier(session))
+        updateBrowserLayout(animated: UIView.areAnimationsEnabled)
+    }
+    
+    func endTrackingDropSession(_ session: UIDropSession) {
+        tabBarDropSessions.remove(ObjectIdentifier(session))
+        updateBrowserLayout(animated: UIView.areAnimationsEnabled)
+    }
+    
     // MARK: - TabOverviewDataSource
+    
+    var isSelectedTabActive: Bool {
+        guard let selectedTab else {
+            return false
+        }
+        
+        return sessionManager.isActive(selectedTab.session)
+    }
     
     func captureThumbnail(forTabAt index: Int, mode: TabMode) {
         guard let tab = tabManager.tabs(for: mode)[safe: index] else {
@@ -129,10 +165,6 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
         setTabOverviewVisible(false, animated: animated)
     }
     
-    func tabOverviewDidRequestClearPendingTabExpansion(_ tabOverview: TabOverview) {
-        tabBar.setPendingExpansion(to: nil)
-    }
-    
     // MARK: - TabOverviewPresentationContext
     
     var containerView: UIView {
@@ -154,10 +186,16 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
     func prepareTabOverviewPresentation() {
         homepageOverlayCoordinator.updatePresentation(animated: false)
         view.layoutIfNeeded()
+        _setNeedsUpdateOfMultitaskingDragExclusionRects()
+    }
+    
+    func tabOverviewDidFinishPresentation() {
+        toolbarController.tabOverviewDidFinishPresentation()
     }
     
     func tabOverviewDidFinishDismissal() {
         toolbarController.unlock(for: .tabOverview)
+        _setNeedsUpdateOfMultitaskingDragExclusionRects()
         requestHomepageAddressBarFocus()
         requestContentKeyboardFocus()
     }
@@ -166,6 +204,8 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
         if visible {
             toolbarController.lock(for: .tabOverview)
             prepareChromeForTabOverview()
+        } else if let selectedTab, !isSelectedTabActive {
+            tabManager.selectTab(selectedTab)
         }
         
         tabOverview.setPresented(visible, animated: animated)
@@ -197,7 +237,6 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
         } else {
             let tab = tabManager.createTab(selecting: true, mode: targetMode)
             applyNewTabDisplayOption(to: tab)
-            tabBar.setPendingExpansion(to: tab)
             setTabOverviewVisible(false, animated: true)
         }
     }
@@ -216,7 +255,6 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
                 return
             }
             
-            self.tabBar.setPendingExpansion(to: tab)
             self.browserChrome.addressBar.animateAutomaticTabTransition(to: tab) { [weak self] in
                 self?.tabManager.selectTab(tab)
             }
@@ -282,8 +320,6 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
     
     private func clearTabsForCurrentOverviewMode() {
         guard tabOverview.isPresented, !tabOverview.isTransitionRunning else { return }
-        tabBar.setPendingExpansion(to: nil)
-        
         let mode = tabOverview.mode.tabMode
         guard mode == .regular else {
             tabManager.removeAllTabs(mode: mode)
@@ -304,7 +340,6 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
             return
         }
         
-        tabBar.setPendingExpansion(to: nil)
         let mode = tabOverview.mode.tabMode
         let tabs = tabManager.tabs(for: mode)
         let oldTabs = tabs.filter { tab in
@@ -338,7 +373,6 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
         }
         tabOverview.releaseTabChanges()
         
-        tabBar.setPendingExpansion(to: tab)
         tabOverview.dismissWithAddTabAnimation()
         homepageOverlayCoordinator.updatePresentation(animated: true)
     }

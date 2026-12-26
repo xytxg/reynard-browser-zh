@@ -144,6 +144,7 @@ private extension SearchCompletion {
             return []
         }
         
+        var seen = Set<String>()
         return suggestions.prefix(maximumSuggestionCount).compactMap { value in
             guard let suggestion = value as? String else {
                 return nil
@@ -153,7 +154,8 @@ private extension SearchCompletion {
             guard !trimmed.isEmpty else {
                 return nil
             }
-            return String(trimmed.prefix(maximumSuggestionLength))
+            let term = String(trimmed.prefix(maximumSuggestionLength))
+            return seen.insert(term).inserted ? term : nil
         }
     }
     
