@@ -25,19 +25,23 @@ enum TabArrangement {
     case title
     case website
     
-    func orders(_ tab: Tab, before otherTab: Tab) -> Bool {
+    func sort(_ tabs: inout [Tab]) {
         switch self {
         case .title:
-            return tab.title.localizedStandardCompare(otherTab.title) == .orderedAscending
+            tabs.sort { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         case .website:
-            switch (tab.highLevelDomain, otherTab.highLevelDomain) {
-            case let (domain?, otherDomain?):
-                return domain.localizedStandardCompare(otherDomain) == .orderedAscending
-            case (.some, nil):
-                return true
-            case (nil, _):
-                return false
-            }
+            // Parse each URL and resolve its public suffix only once per sort.
+            let keyed = tabs.map { (tab: $0, domain: $0.highLevelDomain) }
+            tabs = keyed.sorted { lhs, rhs in
+                switch (lhs.domain, rhs.domain) {
+                case let (domain?, otherDomain?):
+                    return domain.localizedStandardCompare(otherDomain) == .orderedAscending
+                case (.some, nil):
+                    return true
+                case (nil, _):
+                    return false
+                }
+            }.map { $0.tab }
         }
     }
 }
@@ -150,7 +154,7 @@ final class TabManager: NSObject {
         
         func sort(by arrangement: TabArrangement) {
             let selectedTab = self.selectedTab
-            tabs.sort(by: arrangement.orders)
+            arrangement.sort(&tabs)
             
             if let selectedTab,
                let index = tabs.firstIndex(where: { $0 === selectedTab }) {

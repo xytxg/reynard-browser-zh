@@ -72,7 +72,10 @@ extension Tab {
     }
     
     var highLevelDomain: String? {
-        return url.flatMap { URL(string: $0)?.host }.flatMap { URLUtils.highLevelDomain(fromHost: $0) }
+        guard let url, let host = URL(string: url)?.host else { return nil }
+        return URLUtils.highLevelDomain(fromHost: host) { domain in
+            _CFHostIsDomainTopLevel(domain as CFString)
+        }
     }
     
     var shareableURL: URL? {

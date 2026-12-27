@@ -43,6 +43,12 @@ done
 # for one; local builds keep the notification unless MOZ_NOSPAM is set.
 if [ "${CI:-}" = "true" ]; then
 	export MOZ_NOSPAM="${MOZ_NOSPAM:-1}"
+	# Cross-compile with the SDKs installed by the selected Xcode. Relying
+	# on a separate download of the host SDK makes cold builds fail offline.
+	export MACOS_SDK_DIR="$(xcrun --sdk macosx --show-sdk-path)"
+	export IPHONEOS_SDK_DIR="$(xcrun --sdk iphoneos --show-sdk-path)"
+	test -d "$MACOS_SDK_DIR" && test -d "$IPHONEOS_SDK_DIR" || exit 1
+	printf 'Gecko host SDK: %s\nGecko target SDK: %s\n' "$MACOS_SDK_DIR" "$IPHONEOS_SDK_DIR"
 fi
 
 if [ "$USE_SCCACHE" = true ]; then

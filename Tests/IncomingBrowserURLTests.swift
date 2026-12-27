@@ -31,6 +31,7 @@ private struct IncomingBrowserURLTests {
 
     static func main() throws {
         try testSharedText()
+        try testTabDomains()
         try testDirectWebURLs()
         try testWrappedWebURLs()
         try testUnsafeSchemesAreRejected()
@@ -39,6 +40,18 @@ private struct IncomingBrowserURLTests {
         try testPermissionOriginIsolation()
         try testTLDTypoCorrection()
         print("IncomingBrowserURLTests: all tests passed")
+    }
+
+    private static func testTabDomains() throws {
+        func domain(_ host: String) -> String? {
+            URLUtils.highLevelDomain(fromHost: host) { ["com", "uk", "co.uk"].contains($0) }
+        }
+        try expect(domain("cdn.news.example.co.uk") == "example.co.uk", "multipart suffix")
+        try expect(domain("www.example.com") == "example.com", "normal suffix")
+        try expect(domain("127.0.0.1") == "127.0.0.1", "IPv4 literal")
+        try expect(domain("::1") == "::1", "IPv6 literal")
+        try expect(domain("localhost") == nil, "unclassified host")
+        try expect(domain(String(repeating: "a.", count: 130) + "com") == nil, "oversized host")
     }
 
     private static func testPermissionOriginIsolation() throws {

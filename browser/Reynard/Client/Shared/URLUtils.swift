@@ -197,7 +197,7 @@ enum URLUtils {
         return host
     }
     
-    static func highLevelDomain(fromHost host: String) -> String? {
+    static func highLevelDomain(fromHost host: String, isPublicSuffix: (String) -> Bool) -> String? {
         guard !host.isEmpty else {
             return nil
         }
@@ -207,12 +207,13 @@ enum URLUtils {
             return host
         }
         
+        guard host.utf8.count <= 254 else { return nil }
         let components = host.components(separatedBy: ".")
         var domain = ""
         var foundTopLevelDomain = false
         for index in components.indices.reversed() {
             domain = components[index...].joined(separator: ".")
-            if _CFHostIsDomainTopLevel(domain as CFString) {
+            if isPublicSuffix(domain) {
                 foundTopLevelDomain = true
             } else if foundTopLevelDomain {
                 break
