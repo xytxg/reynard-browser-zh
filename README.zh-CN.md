@@ -6,9 +6,15 @@
 
 Reynard 保留 Gecko、JIT、应用扩展与侧载架构，正式构建最低支持 **iOS 13**，并独立执行 iOS 27 SDK 兼容性编译检查。本分支维护原生界面、搜索和标签管理、网站权限隔离、下载与扩展安装包检查，以及简体中文资源和持续集成测试。
 
-**关于安装包：** GitHub 正式 Release 提供普通 IPA、TrollStore TIPA、越狱 IPA 及相应 SHA-256 校验文件；这些均是未签名构建，需要合适的签名或安装环境。PR 测试产物和 Nightly 构建不等于已发布正式版本，也不等于完成真机兼容性验收。
+## 选择安装包
 
-正式版由 **Build Release** 工作流发布。常规 main 提交只运行质量检查；需要新版本时，还须遵循经核验的版本标记与发布流程。
+| 安装方式 | 文件 | 注意事项 |
+| --- | --- | --- |
+| 普通 iPhone 或 iPad 侧载 | `Reynard.ipa` | 需要自行签名，安装时保留两个 App 扩展。 |
+| 已支持 TrollStore 或 TrollStore Lite 的设备 | `Reynard-TrollStore.tipa` | 包含该环境专用的 JIT 辅助程序。 |
+| 越狱设备 | `Reynard-Jailbroken.ipa` | 使用独立编译的 Gecko 和兼容运行库。 |
+
+[正式版下载](https://github.com/xytxg/reynard-browser-zh/releases/latest)提供每个文件对应的 SHA-256 校验文件。[Actions](https://github.com/xytxg/reynard-browser-zh/actions) 中的测试包可能包含尚未发布的改动。构建通过后仍需在目标设备上检查安装、启动和 JIT。
 
 ## 上游同步状态
 
@@ -28,11 +34,11 @@ Reynard 保留 Gecko、JIT、应用扩展与侧载架构，正式构建最低支
 主应用、OpenIn 扩展、Reynard Helper 扩展和附加组件界面都包含中文资源。可以运行
 `tools/tests/run-static-tests.sh` 检查主界面、附加组件、设置和网页错误页的缺失翻译、源码中的本地化键及格式化占位符；同一脚本还会运行纯 Swift 测试，其中 ZIP 限制测试会按固定版本拉取 ZIPFoundation。
 
-## 未签名 IPA 是什么
+## 签名与扩展
 
-GitHub Actions 产物没有 Apple 开发证书、分发证书或 Provisioning Profile，不能直接安装。
-安装前必须使用兼容方式重新签名，例如 AltStore、SideStore、个人开发证书，或在兼容系统上
-使用 TrollStore。重新签名和安装时必须保留以下扩展：
+普通版移除了签名信息。可使用 AltStore、SideStore 或兼容的个人开发者签名工具重新签名。TrollStore 版和越狱版保留专用组件的本地签名，适用于对应环境。三种包都没有附带供普通设备直接安装的 Apple 分发证书或描述文件。
+
+安装时必须保留这两个扩展。
 
 - `PlugIns/OpenIn.appex`
 - `PlugIns/Reynard Helper.appex`
@@ -84,38 +90,13 @@ TrollStore；不再把未经校验的下载地址直接交给 TrollStore。没�
 4. 工作流成功后，在该次运行的 **Artifacts** 分别下载 `Reynard.ipa`、
    `Reynard-TrollStore.tipa` 和 `Reynard-Jailbroken.ipa`。
 
-工作流会按顺序执行：
+### 构建与校验
 
-1. 校验中文资源并运行不依赖 Gecko 的纯 Swift 下载安全测试。
-2. 根据 `engine/release.txt` 下载指定 Firefox 源码并应用 `patches/`。
-3. 从源码构建 iOS Gecko，并用 `tools/development/build-deps.sh` 按固定提交构建 idevice 与 ZIPFoundation 静态库。
-4. 使用真实 `Reynard` Scheme 构建 `Reynard.app`，并设置
-   `CODE_SIGNING_ALLOWED=NO`、`CODE_SIGNING_REQUIRED=NO` 和
-   `AD_HOC_CODE_SIGNING_ALLOWED=NO`。
-5. 检查主程序、`Info.plist`、两个应用扩展、GeckoView、XUL 和 Frameworks 后，分别生成普通、
-   TrollStore 与越狱三个包；越狱变体使用关闭 jemalloc 的独立 Gecko 构建。
-
-打包会检查 Mach-O 的 arm64 架构、残留签名、主应用与扩展构建号、中文资源和 ZIP 完整性。
-`CFBundleVersion` 使用数字构建号，源码短 SHA 保留在产物文件名和构建日志中。正式构建最低
-系统版本固定为 iOS 13.0，并另用 Xcode 27 / iOS 27 SDK 编译和检查 Mach-O 链接版本。
-
-正式 Release 只由 **Build Release** 生成：推送 `v*` 标签，或在 `main` 上提交带 `[release]` 的提交
-（标签取自 `.github/release-tag`）。构建前会校验标签格式、版本号与 `CURRENT_VERSION` 一致，
-且标签已存在时必须指向同一提交。Release 正文取自 `.github/release-notes/<标签>.md`，
-并附三个安装包的 SHA-256 校验文件和哈希；安装说明保留在本说明文档。
-**Build unsigned IPA from source** 不再响应标签，生成的 IPA 文件名格式为
-`Reynard-<版本>-<提交短 SHA>-unsigned.ipa`；只有在 `main` 上手动运行时才会创建
-`build-<运行编号>` 预发行版，应用内更新器不会提供预发行版。Nightly 在没有新提交时自动跳过
-（运行仍显示成功，摘要中会注明未构建）。**Build three unsigned IPA variants** 只在 `sync/**`
-分支推送或手动运行时构建，`main` 的推送不再重复完整构建（合并前已在同步分支构建过）。
-Pull Request 默认只运行快速检查；需要按需验证完整包时，可在
-PR 标题中加入 `[build ipa]`，但 PR 构建不会创建发行版，以防未合并代码取得发布权限。
-旧的上游 AltStore 元数据刷新工作流只允许手动运行，不会再被每个中文构建发行版触发，也不会
-干扰 IPA 的自动发布状态。
-
-iOS 27 会在应用代码运行前严格校验 XUL 动态库签名。打包脚本会把上游无扩展名的 `XUL`
-规范化为 `XUL.dylib` 并重写加载路径，方便 SideStore、AltStore、E-Sign 等工具递归重签名。
-IPA 本身仍然未签名；安装工具必须使用同一证书重新签署主程序、扩展、GeckoView 和所有 dylib。
+- **Build unsigned IPA from source** 在 PR 和 `main` 推送时检查本地化、Swift 语法、项目配置和自动化测试。手动运行或在同仓库 PR 标题加入 `[build ipa]` 会额外构建普通版和 TrollStore 版，产物保存在 Actions。
+- **Build three unsigned IPA variants** 在推送 `sync/**` 或手动运行时构建三个包。它读取 `engine/release.txt`，应用 `patches/`，并复用与源码、补丁和工具链完全匹配的 Gecko 缓存。首次编译可能分多轮完成。普通版和 TrollStore 版共用标准引擎，越狱版使用关闭 jemalloc 的独立引擎。
+- 每个包都会检查 ZIP 完整性、arm64 架构、最低系统版本、主程序与扩展构建号、中文资源及对应版本的签名结构。普通版将 `XUL` 改名为 `XUL.dylib` 并更新加载路径，便于工具递归签名。其余两个版本保留 `XUL`，检查各自的 JIT 辅助程序和指定组件的签名加载命令。
+- 安装包以 iOS 13.0 为部署目标。`CFBundleVersion` 来自对应工作流的运行编号，跨工作流比较时请同时确认版本号和提交。Xcode 27 独立编译检查采用 iOS 15.0 作为最低目标，验证 iOS 27 SDK 链接结果，不改变上述安装包。
+- **Build Nightly** 在主分支没有新提交时跳过打包。正式版由 **Build Release** 发布，可推送 `vX.Y.Z-zh.N` 标签、在 `main` 的提交信息中加入 `[release]` 以读取 `.github/release-tag`，或手动重建已有标签。发布前核对版本号和标签指向，正文读取 `.github/release-notes/<标签>.md`，并附各安装包的 SHA-256。
 
 ## 本地源码构建
 
@@ -183,5 +164,4 @@ AltStore、SideStore 或个人证书安装是否能启用 JIT，取决于 iOS �
 - 补丁冲突：查看 `dist/logs/apply-patches.log`；CI 会直接失败，不会等待交互输入。
 - Gecko 构建超时或磁盘不足：查看 `disk-*.log`，清理 DerivedData/对象缓存或改用 self-hosted Runner。
 - Xcode 构建找不到 XUL/GeckoView：确认 `build-gecko.sh` 已成功完成且对象目录没有混用不同 Xcode。
-- IPA 校验失败：检查 `Reynard.app/PlugIns`、`Frameworks` 和签名元数据；脚本不会上传不完整或
-  带签名的包。
+- IPA 校验失败：检查 `Reynard.app/PlugIns`、`Frameworks` 和签名元数据；普通版会拒绝签名残留，专用版会检查对应的辅助程序及签名结构。

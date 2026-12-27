@@ -224,7 +224,7 @@ final class DownloadsViewController: UIViewController, UITableViewDataSource, UI
             if #available(iOS 14.0, *) {
                 downloadsMenuButton.menu = makeDownloadsMenu()
                 downloadsMenuButton.showsMenuAsPrimaryAction = true
-            } else if #available(iOS 13.0, *) {
+            } else {
                 let delegate = LibraryLegacyMenuDelegate { [weak self] in
                     self?.makeDownloadsMenu()
                 }

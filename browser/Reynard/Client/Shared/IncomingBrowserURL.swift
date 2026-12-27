@@ -35,9 +35,6 @@ enum IncomingBrowserURL {
     }
 
     nonisolated static func firstResolvedURL(in incomingURLs: [URL]) -> URL? {
-        return incomingURLs
-            .compactMap(resolve)
-            .sorted { $0.absoluteString < $1.absoluteString }
-            .first
+        incomingURLs.lazy.compactMap(resolve).min { $0.absoluteString < $1.absoluteString }
     }
 }

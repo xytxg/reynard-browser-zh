@@ -16,7 +16,7 @@ enum URLUtils {
     
     private static let displayStringMaximumLength = 512
     
-    static func isWebURL(_ url: URL) -> Bool {
+    nonisolated static func isWebURL(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased(),
               let host = url.host,
               !host.isEmpty else {

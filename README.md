@@ -22,7 +22,7 @@
 
 **Reynard Browser ZH** is an independently maintained iOS client based on [Reynard Browser](https://github.com/minh-ton/reynard-browser). It combines the upstream Gecko port with a redesigned native start page, tab finder, searchable settings and download filters. The interface supports Simplified Chinese and English. Shipping builds target **iOS 13+**, with separate compilation checks against the **iOS 27 SDK**.
 
-- Download the [latest tagged release](https://github.com/xytxg/reynard-browser-zh/releases/latest) or inspect [Actions](https://github.com/xytxg/reynard-browser-zh/actions). Releases provide unsigned packages for compatible signing or sideloading methods.
+- Download the [latest tagged release](https://github.com/xytxg/reynard-browser-zh/releases/latest) or inspect [Actions](https://github.com/xytxg/reynard-browser-zh/actions). Choose the package that matches your signing or installation method.
 - Read the [Chinese installation guide](README.zh-CN.md) or the [bilingual fork notes](docs/FORK.md) for precise differences from upstream and current limitations.
 - All core browser architecture and Gecko port work originate with the upstream project; this fork preserves that attribution.
 
@@ -54,7 +54,7 @@ These images show the original upstream client. For the redesigned interface, se
 
 ## Installation
 
-The latest Simplified Chinese source builds are available on this repository's [Releases](https://github.com/xytxg/reynard-browser-zh/releases) page. These IPA files are unsigned and must be signed with a compatible sideloading method before installation. iOS 27 validates engine libraries before `main()` runs, so packaging normalizes the extensionless upstream `XUL` binary to `XUL.dylib` and rewrites its load commands for recursive signing tools. Please note that this project is still in beta, so expect bugs and missing features.
+Get a [tagged release](https://github.com/xytxg/reynard-browser-zh/releases/latest) or a test build from [Actions](https://github.com/xytxg/reynard-browser-zh/actions). The standard IPA is unsigned. It uses `XUL.dylib` and matching load paths so a recursive signing tool can sign the engine, app and extensions together. The TrollStore and jailbroken packages retain `XUL` and include locally signed components for their respective environments.
 
 ### Available builds
 
@@ -90,9 +90,9 @@ Apple treats `com.apple.developer.web-browser` as a managed entitlement. An unsi
 
 ### Updates
 
-**Settings → App Updates → Check for Updates** checks this repository's public GitHub Releases. Drafts and prereleases (such as manual `build-N` CI builds) are ignored. Reynard only accepts package links from this repository and verifies the downloaded IPA against its release SHA-256 file before presenting the share sheet. Because the IPA is unsigned, normal iOS installations must still hand it to AltStore, SideStore, or another compatible signer; iOS does not let a normally sandboxed app silently replace itself with an unsigned package. A TrollStore install downloads the release's `.tipa`, verifies it against its `.sha256` file, and then hands it to TrollStore through the share sheet; an unverified download URL is never passed to TrollStore. Older downloaded update packages are deleted when a new one is saved.
+**Settings → App Updates → Check for Updates** checks this repository's public GitHub Releases. Drafts and prereleases are ignored. Reynard only accepts package links from this repository and verifies the downloaded IPA against its release SHA-256 file before presenting the share sheet. Because the IPA is unsigned, normal iOS installations must still hand it to AltStore, SideStore, or another compatible signer; iOS does not let a normally sandboxed app silently replace itself with an unsigned package. A TrollStore install downloads the release's `.tipa`, verifies it against its `.sha256` file, and then hands it to TrollStore through the share sheet; an unverified download URL is never passed to TrollStore. Older downloaded update packages are deleted when a new one is saved.
 
-Release descriptions contain only the latest section from `CHANGELOG.md` and the matching SHA-256 sidecar link/hash. Installation details remain in this README.
+Release descriptions use the matching file under `.github/release-notes/` and include SHA-256 hashes for all three packages. Installation details remain in this README.
 
 > [!IMPORTANT]
 > - **LiveContainer is not supported** due to its own limitations.

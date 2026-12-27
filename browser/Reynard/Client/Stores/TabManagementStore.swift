@@ -338,7 +338,7 @@ final class TabManagementStore {
         // the store queue, so tab switches do not pay for the JSON encoding.
         let regularSessionStates = regularTabs.map { tab in tab.state.tabSessionState.map { GeckoSessionState(copying: $0) } }
         
-        stateQueue.async {
+        stateQueue.async { [self] in
             let generation = (self.persistGenerations[windowID] ?? 0) + 1
             self.persistGenerations[windowID] = generation
             self.pendingPersistWorkItems[windowID]?.cancel()

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Validate the packaged IPA, including Mach-O load commands (not just codesign output)."""
+"""Validate IPA layout and Mach-O load commands. The default requires an unsigned IPA."""
 
+import argparse
 import json
 import plistlib
 import re
 import struct
-import sys
 import zipfile
 from pathlib import PurePosixPath
 
@@ -25,7 +25,7 @@ def parse_version(value):
     return tuple((components + [0, 0])[:3])
 
 
-def check_macho(stream, offset=0, minimum_ios_versions=None):
+def check_macho(stream, offset=0, minimum_ios_versions=None, *, require_signature=False, file_size=None):
     stream.seek(offset)
     magic = stream.read(4)
     if magic in (b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf"):
@@ -38,7 +38,8 @@ def check_macho(stream, offset=0, minimum_ios_versions=None):
             child_offset = struct.unpack_from(">Q" if wide else ">I", record, 8)[0]
             require(child_offset > 0, "Invalid universal binary slice offset")
             architectures.update(
-                check_macho(stream, offset + child_offset, minimum_ios_versions)
+                check_macho(stream, offset + child_offset, minimum_ios_versions,
+                            require_signature=require_signature, file_size=file_size)
             )
         return architectures
     if magic not in (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe"):
@@ -49,11 +50,19 @@ def check_macho(stream, offset=0, minimum_ios_versions=None):
     commands = stream.read(size)
     require(len(commands) == size, "Truncated Mach-O command table")
     cursor = 0
+    has_signature = False
     for _ in range(count):
         require(cursor + 8 <= len(commands), "Truncated Mach-O command")
         command, length = struct.unpack_from("<II", commands, cursor)
         require(length >= 8 and cursor + length <= len(commands), "Invalid Mach-O command size")
-        require(command != 0x1D, "LC_CODE_SIGNATURE remains in an unsigned binary")
+        if command == 0x1D:
+            require(require_signature, "LC_CODE_SIGNATURE remains in an unsigned binary")
+            require(length >= 16 and not has_signature, "Invalid LC_CODE_SIGNATURE command")
+            data_offset, data_size = struct.unpack_from("<II", commands, cursor + 8)
+            require(data_offset >= 4 + len(header) + size and data_size > 0, "Invalid signature range")
+            if file_size is not None:
+                require(offset + data_offset + data_size <= file_size, "Signature outside file")
+            has_signature = True
         if minimum_ios_versions is not None and command == 0x25:
             require(length >= 16, "Invalid LC_VERSION_MIN_IPHONEOS command")
             minimum_ios_versions.append(
@@ -66,10 +75,15 @@ def check_macho(stream, offset=0, minimum_ios_versions=None):
                 minimum_ios_versions.append(unpack_apple_version(minimum))
         cursor += length
     require(cursor == size, "Mach-O command count/size mismatch")
+    require(not require_signature or has_signature, "Missing required LC_CODE_SIGNATURE")
     return {cpu}
 
 
-def verify(path):
+HELPERS = {"trollstore": "ts_ptrace_jit", "jailbroken": "jb_ptrace_jit"}
+
+
+def verify(path, variant="standard"):
+    require(variant in ("standard", *HELPERS), "Unknown package variant")
     root = "Payload/Reynard.app/"
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
@@ -100,16 +114,33 @@ def verify(path):
             "HTTP/HTTPS URL schemes required for default-browser delivery are missing",
         )
         expected_binaries = []
+        signed_paths = set()
         for bundle in (root, root + "PlugIns/OpenIn.appex/", root + "PlugIns/Reynard Helper.appex/", root + "Frameworks/GeckoView.framework/"):
             info = plistlib.loads(archive.read(bundle + "Info.plist"))
             executable = info["CFBundleExecutable"]
             require(executable and "/" not in executable, "Invalid bundle executable")
             expected_binaries.append(bundle + executable)
+            if variant != "standard" and bundle in (root, root + "PlugIns/Reynard Helper.appex/"):
+                signed_paths.add(bundle + executable)
             if ".appex/" in bundle:
                 require(info["CFBundleIdentifier"].startswith(app["CFBundleIdentifier"] + "."), "Extension bundle ID mismatch")
                 require(info["CFBundleVersion"] == app["CFBundleVersion"], "Extension build number mismatch")
-        require(root + "Frameworks/XUL" not in names, "Extensionless XUL library remains in IPA")
-        expected_binaries.append(root + "Frameworks/XUL.dylib")
+        # The standard workflow normalizes XUL for recursive signing. The two
+        # other workflows preserve the framework name and sign selected binaries.
+        for kind, helper in HELPERS.items():
+            require((root + helper in names) == (variant == kind), "Unexpected or missing JIT helper")
+        if variant == "standard":
+            require(root + "Frameworks/XUL" not in names, "Extensionless XUL library remains in IPA")
+            expected_binaries.append(root + "Frameworks/XUL.dylib")
+        else:
+            require(root + "Frameworks/XUL.dylib" not in names, "Unexpected normalized XUL")
+            expected_binaries.extend([root + "Frameworks/XUL", root + HELPERS[variant]])
+            signed_paths.add(root + HELPERS[variant])
+            # TrollStore keeps Xcode's signed back-deployment library. The
+            # jailbreak packager substitutes a pinned, separately checked build.
+            concurrency = root + "Frameworks/libswift_Concurrency.dylib"
+            require(concurrency in names, "Missing legacy concurrency library")
+            signed_paths.add(concurrency)
 
         checked = {}
         minimum_ios_by_binary = {}
@@ -117,10 +148,13 @@ def verify(path):
             if not item.is_dir():
                 minimum_ios_versions = []
                 with archive.open(item) as stream:
-                    architectures = check_macho(stream, minimum_ios_versions=minimum_ios_versions)
+                    architectures = check_macho(stream, minimum_ios_versions=minimum_ios_versions,
+                                                require_signature=item.filename in signed_paths,
+                                                file_size=item.file_size)
                 if architectures:
                     checked[item.filename] = architectures
                     minimum_ios_by_binary[item.filename] = minimum_ios_versions
+        require(signed_paths.issubset(checked), "Expected a Mach-O binary at every signed path")
         for name in expected_binaries:
             require(0x0100000C in checked.get(name, set()), "Required arm64 binary is absent: " + name)
             versions = minimum_ios_by_binary.get(name, [])
@@ -137,9 +171,13 @@ def verify(path):
         return {"version": app["CFBundleShortVersionString"], "build": app["CFBundleVersion"],
                 "minimum_ios": app["MinimumOSVersion"], "mach_o_files": len(checked),
                 "mach_o_minimum_ios": ".".join(map(str, maximum_binary_minimum)),
-                "signing": "unsigned", "chinese": "verified"}
+                "variant": variant, "signing": "signature-commands-present" if signed_paths else "unsigned",
+                "chinese": "verified"}
 
 
 if __name__ == "__main__":
-    require(len(sys.argv) == 2, "Usage: verify-unsigned-ipa.py <output.ipa>")
-    print(json.dumps(verify(sys.argv[1]), ensure_ascii=False))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("path")
+    parser.add_argument("--variant", choices=["standard", *HELPERS], default="standard")
+    args = parser.parse_args()
+    print(json.dumps(verify(args.path, args.variant), ensure_ascii=False))

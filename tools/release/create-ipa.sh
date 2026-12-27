@@ -122,3 +122,4 @@ if [ "$BUILD_TYPE" = "--jailbroken" ]; then
 fi
 
 zip -r "../$OUTPUT_NAME" Payload -x "._*" -x ".DS_Store" -x "__MACOSX"
+python3 "$SCRIPT_DIR/verify-unsigned-ipa.py" --variant "${BUILD_TYPE#--}" "../$OUTPUT_NAME"
