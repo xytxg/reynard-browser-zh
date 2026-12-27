@@ -203,6 +203,20 @@ struct BrowserInteractionTests {
         precondition(snapshot.completions.isEmpty)
         client.callbacks[1](["another", "NEW", "new"])
         waitFor { snapshot.completions == ["NEW"] }
+        model.updateQuery("another word", openTabs: [], isPrivate: false)
+        precondition(snapshot.completions.isEmpty)
+        let previousReads = HistoryStore.shared.reads
+        model.updateQuery("another", openTabs: [], isPrivate: false)
+        precondition(snapshot.completions == ["NEW"] && snapshot.bestMatch == nil)
+        waitFor { snapshot.bestMatch != nil }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+        precondition(client.requests.count == 2 && HistoryStore.shared.reads == previousReads + 1)
+        model.updateQuery("another", openTabs: [], isPrivate: true)
+        precondition(snapshot.completions.isEmpty && !snapshot.usesProvider)
+        model.updateQuery("another", openTabs: [], isPrivate: false)
+        precondition(snapshot.completions.isEmpty)
+        model.clear()
+        print("PASS editing reuses remote results, refreshes local matches and isolates private queries")
         model.updateQuery("discard", openTabs: [], isPrivate: false)
         model.clear()
         RunLoop.main.run(until: Date().addingTimeInterval(0.35))

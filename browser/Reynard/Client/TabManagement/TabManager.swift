@@ -471,31 +471,29 @@ final class TabManager: NSObject {
     }
     
     private func loadRestoredFavicons(of tabs: [Tab]) {
-        let group = DispatchGroup()
+        // Restored tabs often share a URL. Look up each distinct page once,
+        // retaining neither the tab nor its session while SQLite is busy.
+        var restorations: [URL: [(UIImage) -> Void]] = [:]
         for tab in tabs where tab.favicon == nil {
             let url = tab.url
             guard let pageURL = URLUtils.webURL(from: url) else { continue }
-            group.enter()
-            faviconStore.readCachedFavicon(for: pageURL) { [weak tab] favicon in
-                defer {
-                    group.leave()
-                }
-                
-                guard let tab,
-                      tab.favicon == nil,
-                      tab.url == url else {
-                    return
-                }
-                
-                tab.favicon = favicon
+            restorations[pageURL, default: []].append { [weak tab] image in
+                guard let tab, tab.favicon == nil, tab.url == url else { return }
+                tab.favicon = image
             }
         }
-        
-        group.notify(queue: .main) { [weak self] in
-            guard let self else {
-                return
+        guard !restorations.isEmpty else { return }
+        let group = DispatchGroup()
+        for (pageURL, apply) in restorations {
+            group.enter()
+            faviconStore.readCachedFavicon(for: pageURL) { favicon in
+                if let favicon { apply.forEach { $0(favicon) } }
+                group.leave()
             }
-            
+        }
+
+        group.notify(queue: .main) { [weak self] in
+            guard let self else { return }
             self.delegate?.tabManagerDidLoadRestoredFavicons(self)
         }
     }

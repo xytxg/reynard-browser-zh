@@ -182,9 +182,10 @@ final class FaviconStore {
     }
 
     func cachedFavicon(for pageURL: URL) -> UIImage? {
-        for key in faviconLookupKeys(for: pageURL) {
-            if let imageKey = memoryKeys.object(forKey: key as NSString) {
-                return memoryImages.object(forKey: imageKey)
+        for key in URLUtils.faviconLookupKeys(for: pageURL) {
+            if let imageKey = memoryKeys.object(forKey: key as NSString),
+               let image = memoryImages.object(forKey: imageKey) {
+                return image
             }
         }
         return nil
@@ -225,7 +226,7 @@ final class FaviconStore {
         if let stored { return stored }
         guard !Task.isCancelled else { return nil }
         
-        let requestKey = requestScopeKey(for: pageURL)
+        let requestKey = URLUtils.faviconLookupKeys(for: pageURL).first ?? pageURL.absoluteString
         let task = stateQueue.sync { () -> Task<UIImage?, Never> in
             if let activeRequest = activeRequests[requestKey] {
                 return activeRequest.task
@@ -578,7 +579,7 @@ final class FaviconStore {
                 return nil
             }
             
-            let scopeKey = faviconScopeKey(for: pageURL, iconURL: iconURL)
+            let scopeKey = URLUtils.faviconScopeKey(for: pageURL, iconURL: iconURL)
             guard upsertAssociationLocked(scopeKey: scopeKey, imageKey: imageKey, iconURL: iconURL.absoluteString, now: now),
                   updateImageTimestampLocked(imageKey: imageKey, now: now) else {
                 return nil
@@ -604,7 +605,7 @@ final class FaviconStore {
             }
         }
         
-        let scopeKey = faviconScopeKey(for: pageURL, iconURL: remoteImage.url)
+        let scopeKey = URLUtils.faviconScopeKey(for: pageURL, iconURL: remoteImage.url)
         guard executeLocked("BEGIN IMMEDIATE TRANSACTION;") else {
             return
         }
@@ -662,7 +663,7 @@ final class FaviconStore {
     }
     
     private func lookupAssociationLocked(for pageURL: URL) -> SiteAssociation? {
-        for lookupKey in faviconLookupKeys(for: pageURL) {
+        for lookupKey in URLUtils.faviconLookupKeys(for: pageURL) {
             if let association = associationLocked(scopeKey: lookupKey) {
                 return association
             }
@@ -932,55 +933,6 @@ final class FaviconStore {
     
     private func imageFileURL(for imageKey: String) -> URL {
         storage.directoryURL.appendingPathComponent(Self.imageFilePrefix + imageKey, isDirectory: false)
-    }
-    
-    private func requestScopeKey(for pageURL: URL) -> String {
-        faviconLookupKeys(for: pageURL).first ?? pageURL.absoluteString.lowercased()
-    }
-    
-    private func faviconLookupKeys(for pageURL: URL) -> [String] {
-        guard let origin = URLUtils.httpOriginString(for: pageURL) else {
-            return []
-        }
-        
-        // Bound the number and size of parent-path keys for deeply nested URLs.
-        guard pageURL.path.utf8.count <= 4096 else { return [origin] }
-        let pathComponents = pageURL.path.split(separator: "/").prefix(32).map(String.init)
-        guard !pathComponents.isEmpty else {
-            return [origin]
-        }
-        
-        var keys = stride(from: pathComponents.count, through: 1, by: -1).map {
-            origin + "/" + pathComponents.prefix($0).joined(separator: "/")
-        }
-        keys.append(origin)
-        return keys
-    }
-    
-    private func faviconScopeKey(for pageURL: URL, iconURL: URL) -> String {
-        guard let origin = URLUtils.httpOriginString(for: pageURL),
-              let pageHost = URLUtils.normalizedHost(pageURL.host) else {
-            return pageURL.absoluteString
-        }
-        
-        guard URLUtils.normalizedHost(iconURL.host) == pageHost else {
-            return origin
-        }
-        
-        let pagePath = pageURL.path.split(separator: "/").map(String.init)
-        var iconDirectory = iconURL.path.split(separator: "/").map(String.init)
-        if !iconURL.path.hasSuffix("/"), !iconDirectory.isEmpty {
-            iconDirectory.removeLast()
-        }
-        
-        var sharedPath: [String] = []
-        for (pageComponent, iconComponent) in zip(pagePath, iconDirectory) {
-            guard pageComponent == iconComponent else {
-                break
-            }
-            sharedPath.append(pageComponent)
-        }
-        return sharedPath.isEmpty ? origin : origin + "/" + sharedPath.joined(separator: "/")
     }
     
     private func defaultTouchIconURLs(for pageURL: URL) -> [URL] {

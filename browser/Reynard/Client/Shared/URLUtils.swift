@@ -376,3 +376,42 @@ enum URLUtils {
         return value
     }
 }
+
+// MARK: - Favicon scopes
+
+extension URLUtils {
+    // Read and write the same bounded hierarchy. A path may contain thousands
+    // of segments, and forming every possible prefix would take quadratic space.
+    private static func iconPath(_ path: String, directoryOnly: Bool = false) -> ArraySlice<Substring> {
+        guard path.utf8.count <= 4096 else { return [] }
+        var segments = path.split(separator: "/", maxSplits: 32)[...]
+        if directoryOnly && !path.hasSuffix("/") && !segments.isEmpty {
+            segments = segments.dropLast()
+        }
+        return segments.prefix(32)
+    }
+
+    static func faviconLookupKeys(for page: URL) -> [String] {
+        guard let origin = httpOriginString(for: page) else { return [] }
+        var keys = [origin]
+        var current = origin
+        for segment in iconPath(page.path) {
+            current += "/"
+            current.append(contentsOf: segment)
+            keys.append(current)
+        }
+        return keys.reversed()
+    }
+
+    static func faviconScopeKey(for page: URL, iconURL: URL) -> String {
+        guard let origin = httpOriginString(for: page) else { return page.absoluteString }
+        guard normalizedHost(page.host) == normalizedHost(iconURL.host) else { return origin }
+        var scope = origin
+        for (part, directory) in zip(iconPath(page.path), iconPath(iconURL.path, directoryOnly: true)) {
+            guard part == directory else { break }
+            scope += "/"
+            scope.append(contentsOf: part)
+        }
+        return scope
+    }
+}

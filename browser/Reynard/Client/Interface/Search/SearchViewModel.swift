@@ -38,6 +38,9 @@ final class SearchViewModel {
     private var networkWork: DispatchWorkItem?
     private var requestID = 0
     private var completionTask: BoundedURLDataLoader?
+    // Only keep successful suggestions for the current address-bar edit.
+    // Local results depend on open tabs and live history, so always refresh them.
+    private var suggestions = SearchResultCache<[String]>(countLimit: 16)
     private var results = SearchResults.empty
     
     init(
@@ -68,25 +71,31 @@ final class SearchViewModel {
 
     func clear() {
         cancelPending()
+        suggestions.removeAll()
         publish(.empty)
     }
 
     func updateQuery(_ query: String, openTabs: [UserDataSearch.OpenTab], isPrivate: Bool) {
-        cancelPending()
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else {
-            publish(.empty)
+            clear()
             return
         }
 
+        cancelPending()
         let generation = requestID
         updateSearchCompletionProviderIfNeeded()
         // Never publish the previous query's best match or completions under a new key.
         var fresh = SearchResults.empty
         fresh.query = query
         fresh.topDomainCompletions = topDomainCompletion.completions(for: term, limit: 4)
-        fresh.usesProvider = Prefs.SearchSettings.networkSuggestions
-            && SearchInput.allowsNetworkSuggestions(for: query)
+        let providerEnabled = canUseProvider(isPrivate: isPrivate)
+        fresh.usesProvider = providerEnabled && SearchInput.allowsNetworkSuggestions(for: query)
+        if isPrivate || !providerEnabled {
+            suggestions.removeAll()
+        } else if fresh.usesProvider, let cached = suggestions.value(for: term) {
+            fresh.completions = cached
+        }
         publish(fresh)
         guard requestID == generation else { return }
 
@@ -106,23 +115,32 @@ final class SearchViewModel {
             localQueue.asyncAfter(deadline: .now() + .milliseconds(55), execute: work)
         }
 
-        guard fresh.usesProvider else { return }
+        guard fresh.usesProvider, fresh.completions.isEmpty else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self, generation == self.requestID,
-                  Prefs.SearchSettings.showSearchSuggestions,
-                  Prefs.SearchSettings.networkSuggestions,
-                  !isPrivate || Prefs.SearchSettings.showSearchSuggestionsInPrivateBrowsing else { return }
+                  self.canUseProvider(isPrivate: isPrivate) else { return }
             self.completionTask = self.searchCompletion.fetchCompletions(for: term) { [weak self] values in
                 DispatchQueue.main.async { [weak self] in
-                    guard let self, generation == self.requestID else { return }
+                    guard let self, generation == self.requestID,
+                          self.canUseProvider(isPrivate: isPrivate) else { return }
                     var next = self.results
                     next.completions = SearchInput.distinctSuggestions(values, excluding: term)
+                    if !isPrivate, !next.completions.isEmpty {
+                        self.suggestions.insert(next.completions, for: term)
+                    }
                     self.publish(next)
                 }
             }
         }
         networkWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(280), execute: work)
+    }
+
+    private func canUseProvider(isPrivate: Bool) -> Bool {
+        Prefs.SearchSettings.showSearchSuggestions
+            && Prefs.SearchSettings.networkSuggestions
+            && (!isPrivate || Prefs.SearchSettings.showSearchSuggestionsInPrivateBrowsing)
+            && searchCompletion.provider == Prefs.SearchSettings.searchSuggestionProvider
     }
 
     private func publish(_ next: SearchResults) {
@@ -137,6 +155,7 @@ final class SearchViewModel {
             return
         }
         
+        suggestions.removeAll()
         searchCompletion = SearchCompletion(provider: provider)
     }
 }

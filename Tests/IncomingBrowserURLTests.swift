@@ -32,6 +32,7 @@ private struct IncomingBrowserURLTests {
     static func main() throws {
         try testSharedText()
         try testTabDomains()
+        try testIconScopes()
         try testDirectWebURLs()
         try testWrappedWebURLs()
         try testUnsafeSchemesAreRejected()
@@ -40,6 +41,24 @@ private struct IncomingBrowserURLTests {
         try testPermissionOriginIsolation()
         try testTLDTypoCorrection()
         print("IncomingBrowserURLTests: all tests passed")
+    }
+
+    private static func testIconScopes() throws {
+        let origin = "https://example.org:8443"
+        let page = URL(string: origin + "/News/Item?value=1#section")!
+        let icon = URL(string: origin + "/News/favicon.png")!
+        try expect(URLUtils.faviconLookupKeys(for: page) == [origin + "/News/Item", origin + "/News", origin],
+                   "favicon path order and origin")
+        try expect(URLUtils.faviconScopeKey(for: page, iconURL: icon) == origin + "/News", "shared directory")
+        let external = URL(string: "https://cdn.example.org/News/icon.png")!
+        try expect(URLUtils.faviconScopeKey(for: page, iconURL: external) == origin, "external icon")
+        let deep = URL(string: origin + String(repeating: "/x", count: 200) + "/index.html")!
+        let keys = URLUtils.faviconLookupKeys(for: deep)
+        try expect(keys.count == 33 && keys.last == origin, "bounded path traversal")
+        try expect(keys.first == URLUtils.faviconScopeKey(for: deep, iconURL: deep), "deep cache round trip")
+        let oversized = URL(string: origin + String(repeating: "/x", count: 2049))!
+        try expect(URLUtils.faviconLookupKeys(for: oversized) == [origin], "oversized icon path")
+        try expect(URLUtils.faviconScopeKey(for: oversized, iconURL: icon) == origin, "oversized storage key")
     }
 
     private static func testTabDomains() throws {

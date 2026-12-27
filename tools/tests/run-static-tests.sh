@@ -56,7 +56,7 @@ trap 'rm -rf "$TEST_DIR"' EXIT
 CLIENT="$ROOT_DIR/browser/Reynard/Client"
 "${SWIFTC[@]}" \
     "$CLIENT/Shared/URLUtils.swift" \
-    "$CLIENT/Search/"{SearchInput,SearchEngines,SearchRanking,UserDataSearch,TopDomainCompletion}.swift \
+    "$CLIENT/Search/"{SearchInput,SearchEngines,SearchRanking,SearchResultCache,UserDataSearch,TopDomainCompletion}.swift \
     "$CLIENT/Interface/Search/SearchViewModel.swift" \
     "$CLIENT/TabManagement/TabDirectory.swift" \
     "$CLIENT/Interface/Library/Settings/SettingsQuery.swift" \
