@@ -62,7 +62,7 @@ final class UserDataSuggestionCell: SuggestionCell {
     }()
     
     private var representedURL: URL?
-    private var faviconTask: Task<Void, Never>?
+
     
     // MARK: - Lifecycle
     
@@ -76,27 +76,20 @@ final class UserDataSuggestionCell: SuggestionCell {
         fatalError("init(coder:) has not been implemented")
     }
     
-    deinit {
-        faviconTask?.cancel()
-    }
     
     override func prepareForReuse() {
         super.prepareForReuse()
         representedURL = nil
-        faviconTask?.cancel()
-        faviconTask = nil
         titleLabel.text = nil
         subtitleLabel.text = nil
         sourceIconView.image = UIImage(named: "reynard.globe")
-        sourceIconView.tintColor = .label
+        sourceIconView.tintColor = BrowserStyle.accent
     }
     
     // MARK: - Configuration
     
     func apply(result: UserDataSearchResult, showsFavicon: Bool = false) {
-        representedURL = result.url
-        faviconTask?.cancel()
-        faviconTask = nil
+        representedURL = showsFavicon ? result.url : nil
         
         titleLabel.text = result.title
         switch result.source {
@@ -112,7 +105,7 @@ final class UserDataSuggestionCell: SuggestionCell {
             sourceIconView.image = UIImage(named: "reynard.square.on.square")
         }
         
-        sourceIconView.tintColor = .label
+        sourceIconView.tintColor = BrowserStyle.accent
         guard showsFavicon else {
             return
         }
@@ -154,26 +147,11 @@ final class UserDataSuggestionCell: SuggestionCell {
     // MARK: - Favicon
     
     private func resolveFavicon(for url: URL) {
-        if let cachedImage = Self.faviconStore.cachedFavicon(for: url) {
-            sourceIconView.image = cachedImage
-            sourceIconView.tintColor = nil
-            return
-        }
-        
-        sourceIconView.image = UIImage(named: "reynard.globe")
-        sourceIconView.tintColor = .label
-        
-        faviconTask = Task { [weak self] in
-            guard let self else { return }
-            
-            let image = await Self.faviconStore.favicon(for: url)
-            guard !Task.isCancelled else { return }
-            
-            await MainActor.run {
-                guard self.representedURL == url else { return }
-                self.sourceIconView.image = image ?? UIImage(named: "reynard.globe")
-                self.sourceIconView.tintColor = image == nil ? .label : nil
-            }
+        // Presenting a local match must not contact the site before navigation.
+        Self.faviconStore.readCachedFavicon(for: url) { [weak self] image in
+            guard let self, self.representedURL == url, let image else { return }
+            self.sourceIconView.image = image
+            self.sourceIconView.tintColor = nil
         }
     }
 }

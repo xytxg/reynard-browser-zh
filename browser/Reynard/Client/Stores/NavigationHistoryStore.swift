@@ -19,6 +19,7 @@ final class NavigationHistoryStore {
     // back thumbnails of a closed tab or after data was cleared.
     private var tabGenerations: [UUID: Int] = [:]
     private var globalGeneration = 0
+    private var entriesRequiringToolbar: [UUID: Set<GeckoSessionHistoryIdentifier>] = [:]
     
     // MARK: - Thumbnails
     
@@ -64,10 +65,26 @@ final class NavigationHistoryStore {
     func invalidateThumbnails() {
         thumbnails.removeAll()
         globalGeneration += 1
+        entriesRequiringToolbar.removeAll()
     }
     
     func removeThumbnails(for tabID: UUID) {
         thumbnails.removeValue(forKey: tabID)
         tabGenerations[tabID, default: 0] += 1
+        entriesRequiringToolbar.removeValue(forKey: tabID)
+    }
+    
+    // MARK: - Toolbar Requirements
+    
+    func setRequiresToolbar(_ requiresToolbar: Bool, for entry: GeckoSessionHistoryIdentifier, in tabID: UUID) {
+        if requiresToolbar {
+            entriesRequiringToolbar[tabID, default: []].insert(entry)
+        } else {
+            entriesRequiringToolbar[tabID]?.remove(entry)
+        }
+    }
+    
+    func requiresToolbar(for entry: GeckoSessionHistoryIdentifier?, in tabID: UUID) -> Bool {
+        return entry.map { entriesRequiringToolbar[tabID]?.contains($0) == true } ?? false
     }
 }

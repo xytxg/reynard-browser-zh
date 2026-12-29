@@ -12,6 +12,7 @@ protocol AddressBarGestureDelegate: TabListSource {
     var transitionContentView: ContentView { get }
     var chromeMode: BrowserChromeMode { get }
     var isSearchFocused: Bool { get }
+    var isToolbarMinimized: Bool { get }
     var isTabOverviewPresented: Bool { get }
     var isTabOverviewTransitionRunning: Bool { get }
     var isTabOverviewDismissing: Bool { get }
@@ -20,7 +21,6 @@ protocol AddressBarGestureDelegate: TabListSource {
     func createTabForSwipe() -> Tab
     func removeTabForSwipe(_ tab: Tab)
     func setSwipeInsertionProgress(_ progress: CGFloat, for tab: Tab)
-    func setPendingTabExpansion(to tab: Tab?)
     func beginTabOverviewSwipe(isHorizontal: Bool)
     func updateTabOverviewSwipe(
         selectionProgress: CGFloat,
@@ -94,6 +94,7 @@ final class AddressBarGestures: NSObject {
     private var horizontalSourceBarView: UIView?
     private var horizontalTargetBarView: UIView?
     private var horizontalTransitionGeneration = 0
+    private var automaticTabTransitionCompletion: (() -> Void)?
     
     private var isSwiping = false
     private var canOpenTabOverview = false
@@ -145,6 +146,10 @@ final class AddressBarGestures: NSObject {
         horizontalTargetBarView = nil
         horizontalDirection = 0
         delegate?.addressBarTransitionDidEnd()
+        
+        let completion = automaticTabTransitionCompletion
+        automaticTabTransitionCompletion = nil
+        completion?()
     }
     
     func animateAutomaticNewTabTransition(completion: @escaping () -> Void) {
@@ -197,7 +202,9 @@ final class AddressBarGestures: NSObject {
             return
         }
         
+        automaticTabTransitionCompletion = nil
         resetHorizontalTransition()
+        automaticTabTransitionCompletion = completion
         delegate.addressBarTransitionWillBegin(prepareForGesture: false)
         let direction = returning ? -1 : 1
         horizontalDirection = direction
@@ -215,6 +222,7 @@ final class AddressBarGestures: NSObject {
             guard transitionGeneration == self.horizontalTransitionGeneration else {
                 return
             }
+            self.automaticTabTransitionCompletion = nil
             completion()
             self.resetHorizontalTransition()
         }
@@ -640,7 +648,6 @@ final class AddressBarGestures: NSObject {
             return
         }
         
-        delegate.setPendingTabExpansion(to: tab)
         delegate.selectTabFromGesture(at: index, mode: delegate.selectedTabMode)
         delegate.setSwipeInsertionProgress(1, for: tab)
         insertedTab = nil
@@ -1011,7 +1018,8 @@ extension AddressBarGestures: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard let delegate,
               delegate.chromeMode == .phone,
-              !delegate.isSearchFocused else {
+              !delegate.isSearchFocused,
+              !delegate.isToolbarMinimized else {
             return false
         }
         

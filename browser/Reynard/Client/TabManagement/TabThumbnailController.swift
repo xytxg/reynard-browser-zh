@@ -12,6 +12,7 @@ protocol TabThumbnailControllerDelegate: AnyObject {
     func tabThumbnailControllerIsContentCovered(_ controller: TabThumbnailController) -> Bool
     func tabThumbnailController(_ controller: TabThumbnailController, showsHomepageIn tab: Tab) -> Bool
     func tabThumbnailController(_ controller: TabThumbnailController, captureGeometryFor tab: Tab) -> TabThumbnailController.CaptureGeometry?
+    func tabThumbnailControllerCanCollapseToolbar(_ controller: TabThumbnailController) -> Bool
     func tabThumbnailController(
         _ controller: TabThumbnailController,
         renderThumbnailOf tab: Tab,
@@ -128,7 +129,10 @@ final class TabThumbnailController {
         }
         
         tabManager.tabs(for: tab.mode)
-            .filter { delegate?.tabThumbnailController(self, showsHomepageIn: $0) == true }
+            .filter { homepageTab in
+                let showsHomepage = delegate?.tabThumbnailController(self, showsHomepageIn: homepageTab) == true
+                return showsHomepage && homepageTab.homepageShowsCardsOnly == tab.homepageShowsCardsOnly
+            }
             .forEach { tabManager.updateThumbnail(thumbnail, for: $0) }
     }
     
@@ -156,6 +160,9 @@ final class TabThumbnailController {
     }
     
     private func captureHistoryThumbnail(of tab: Tab, for entry: GeckoSessionHistoryIdentifier) {
+        let requiresToolbar = delegate?.tabThumbnailControllerCanCollapseToolbar(self) == false
+        NavigationHistoryStore.shared.setRequiresToolbar(requiresToolbar, for: entry, in: tab.id)
+        
         let history = tab.state.tabSessionState?.history.compactMap(\.identifier) ?? []
         delegate?.tabThumbnailController(self, renderThumbnailOf: tab) { [weak self] thumbnail in
             guard let thumbnail else {

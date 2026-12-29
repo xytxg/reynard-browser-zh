@@ -79,7 +79,6 @@ extension BrowserViewController: SearchOverlayCoordinatorDelegate, HomepageOverl
             return
         }
         
-        tabBar.setPendingExpansion(to: tab)
         browserChrome.addressBar.animateAutomaticTabTransition(to: tab) { [weak self] in
             self?.tabManager.selectTab(tab)
         }
@@ -93,16 +92,11 @@ extension BrowserViewController: SearchOverlayCoordinatorDelegate, HomepageOverl
         )
     }
     
-    func openSettingsFromHomepage() {
-        if browserLayout.interfaceIdiom == .pad,
-           browserLayout.chromeMode == .pad {
-            sidebarCoordinator.showSection(.settings)
-            return
-        }
-        
-        presentLibrary(initialSection: .settings)
+    func openLibraryFromHomepage(_ section: LibrarySection) {
+        guard presentedControllerInHierarchy == nil else { return }
+        presentLibrary(initialSection: section)
     }
-    
+
     func endHomepageEditing() {
         view.endEditing(true)
         requestContentKeyboardFocus()

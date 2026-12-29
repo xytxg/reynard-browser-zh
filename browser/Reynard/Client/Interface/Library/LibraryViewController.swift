@@ -82,9 +82,9 @@ final class LibraryViewController: UITabBarController, UITabBarControllerDelegat
     // MARK: - View Setup
     
     private func configureAppearance() {
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = BrowserStyle.canvas
         delegate = self
-        LibraryTabBarStyle.apply(to: tabBar)
+        LibraryTabBarStyle.apply(to: tabBar, isPrivate: isPrivateMode)
     }
     
     private func installSections() {

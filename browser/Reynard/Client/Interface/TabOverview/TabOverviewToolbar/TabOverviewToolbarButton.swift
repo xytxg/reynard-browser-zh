@@ -17,6 +17,7 @@ final class TabOverviewToolbarButton: UIButton {
     }
     
     enum Action {
+        case search
         case clear
         case add
         case done
@@ -62,8 +63,14 @@ final class TabOverviewToolbarButton: UIButton {
     
     private func configureAppearance() {
         translatesAutoresizingMaskIntoConstraints = false
+        switch action {
+        case .search: accessibilityLabel = NSLocalizedString("Search Tabs", tableName: "BrowserLocalizable", comment: "")
+        case .clear: accessibilityLabel = NSLocalizedString("Close Tabs", tableName: "BrowserLocalizable", comment: "")
+        case .add: accessibilityLabel = NSLocalizedString("New Tab", comment: "")
+        case .done: accessibilityLabel = NSLocalizedString("Done", comment: "")
+        }
         tintColor = action == .done ? .systemBackground : .label
-        backgroundColor = action == .done ? .label : .quaternarySystemFill
+        backgroundColor = action == .done ? BrowserStyle.accent : .quaternarySystemFill
         layer.borderWidth = action == .done ? 0 : UX.toolbarButtonBorderWidth
         layer.borderColor = action == .done ? UIColor.clear.cgColor : UIColor.systemFill.cgColor
         layer.cornerCurve = .continuous
@@ -87,6 +94,7 @@ final class TabOverviewToolbarButton: UIButton {
     
     private var symbolName: String {
         switch action {
+        case .search: return "reynard.magnifyingglass"
         case .clear: return "reynard.trash"
         case .add: return "reynard.plus"
         case .done: return "reynard.checkmark"

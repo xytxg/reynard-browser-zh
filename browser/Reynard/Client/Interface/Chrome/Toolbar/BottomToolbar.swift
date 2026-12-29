@@ -201,12 +201,14 @@ final class BottomToolbar: UIView {
         button(for: .share).isEnabled = canShare
     }
     
-    func updatePageActions(canUsePageTools: Bool, canShowReader: Bool, isBookmarked: Bool) {
+    func updatePageActions(canUsePageTools: Bool, canShowReader: Bool) {
         button(for: .findInPage).isEnabled = canUsePageTools
         button(for: .pageZoom).isEnabled = canUsePageTools
         button(for: .reader).isEnabled = canShowReader
-        
         button(for: .addBookmark).isEnabled = canUsePageTools
+    }
+    
+    func setPageBookmarked(_ isBookmarked: Bool) {
         button(for: .addBookmark).setImage(
             isBookmarked ? UIImage(named: "reynard.bookmark.fill") : UIImage(named: "reynard.bookmark"),
             for: .normal
@@ -219,6 +221,10 @@ final class BottomToolbar: UIView {
         arrangeButtons()
     }
     
+    func updateTabCount(_ count: Int, isPrivate: Bool) {
+        button(for: .tabOverview).applyTabCount(count, isPrivate: isPrivate)
+    }
+
     func setMenuButtonIndicatesUpdate(_ hasUpdate: Bool) {
         button(for: .library).setImage(
             hasUpdate ? UIImage(named: "reynard.ellipsis.circle.badge") : UIImage(named: "reynard.ellipsis.circle"),
@@ -235,6 +241,12 @@ final class BottomToolbar: UIView {
     
     func setContentAlpha(_ alpha: CGFloat) {
         contentView.alpha = alpha
+    }
+    
+    func setBackgroundOffset(_ offset: CGFloat) {
+        let transform = CGAffineTransform(translationX: 0, y: offset)
+        backgroundView.transform = transform
+        backgroundTopBorderView.transform = transform
     }
     
     func configureNavigationMenus(

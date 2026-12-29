@@ -24,11 +24,11 @@ def macho(signed=False, minimum_ios=(13, 0, 0), sdk=(27, 0, 0)):
     build_version = struct.pack(
         "<6I", 0x32, 24, 2, packed_version(minimum_ios), packed_version(sdk), 0
     )
-    signature = struct.pack("<4I", 0x1D, 16, 48, 8) if signed else b""
+    signature = struct.pack("<4I", 0x1D, 16, 72, 8) if signed else b""
     commands = build_version + signature
     return struct.pack(
         "<8I", 0xFEEDFACF, 0x0100000C, 0, 2, 1 + int(signed), len(commands), 0, 0
-    ) + commands
+    ) + commands + (b"fixture!" if signed else b"")
 
 
 class UnsignedIPATests(unittest.TestCase):
@@ -50,13 +50,51 @@ class UnsignedIPATests(unittest.TestCase):
             entries[root + "zh-Hans.lproj/" + catalog + ".strings"] = plistlib.dumps({"Pause": "暂停", "Resume": "继续下载"})
         return entries
 
-    def verify_entries(self, entries):
+    def special_fixture(self, variant):
+        root = "Payload/Reynard.app/"
+        entries = self.fixture()
+        entries[root + "Frameworks/XUL"] = entries.pop(root + "Frameworks/XUL.dylib")
+        for path in ("Reynard", "PlugIns/Reynard Helper.appex/Executable", validator.HELPERS[variant]):
+            entries[root + path] = macho(signed=True)
+        entries[root + "Frameworks/libswift_Concurrency.dylib"] = macho(signed=True)
+        return entries
+
+    def verify_entries(self, entries, variant="standard"):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "fixture.zip"
             with zipfile.ZipFile(path, "w") as archive:
                 for name, data in entries.items():
                     archive.writestr(name, data)
-            return validator.verify(path)
+            return validator.verify(path, variant)
+
+    def test_special_layouts(self):
+        for variant in ("trollstore", "jailbroken"):
+            with self.subTest(variant=variant):
+                entries = self.special_fixture(variant)
+                self.assertEqual(self.verify_entries(entries, variant)["variant"], variant)
+                with self.assertRaisesRegex(ValueError, "JIT helper"):
+                    self.verify_entries(entries)
+
+    def test_wrong_helper_rejected(self):
+        with self.assertRaisesRegex(ValueError, "JIT helper"):
+            self.verify_entries(self.special_fixture("jailbroken"), "trollstore")
+
+    def test_missing_concurrency_library_rejected(self):
+        for variant in ("trollstore", "jailbroken"):
+            with self.subTest(variant=variant):
+                entries = self.special_fixture(variant)
+                del entries["Payload/Reynard.app/Frameworks/libswift_Concurrency.dylib"]
+                with self.assertRaisesRegex(ValueError, "legacy concurrency"):
+                    self.verify_entries(entries, variant)
+
+    def test_missing_or_truncated_special_signature_rejected(self):
+        for data, message in [(macho(), "Missing required LC_CODE_SIGNATURE"),
+                              (macho(signed=True)[:-1], "Signature outside file")]:
+            with self.subTest(message=message):
+                entries = self.special_fixture("trollstore")
+                entries["Payload/Reynard.app/ts_ptrace_jit"] = data
+                with self.assertRaisesRegex(ValueError, message):
+                    self.verify_entries(entries, "trollstore")
 
     def test_unsigned_header(self):
         minimum_versions = []

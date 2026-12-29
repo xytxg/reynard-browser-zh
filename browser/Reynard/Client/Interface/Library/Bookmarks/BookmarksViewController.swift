@@ -22,6 +22,7 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
     private var sections: [(title: String, items: [BookmarkContentSnapshot])] = []
     private var query = ""
     private var searchVersion = 0
+    private var pendingSearch: DispatchWorkItem?
     private var isRoot: Bool {
         return folderID == nil
     }
@@ -36,6 +37,7 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
         searchBar.autocapitalizationType = .none
         searchBar.autocorrectionType = .no
         searchBar.searchBarStyle = .minimal
+        searchBar.tintColor = BrowserStyle.accent
         searchBar.placeholder = NSLocalizedString("Search Bookmarks", comment: "")
         searchBar.delegate = self
         return searchBar
@@ -67,7 +69,7 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
         let tableView = UITableView(frame: .zero, style: .insetGrouped)
         tableView.translatesAutoresizingMaskIntoConstraints = false
         tableView.alwaysBounceVertical = true
-        tableView.backgroundColor = .systemGroupedBackground
+        tableView.backgroundColor = BrowserStyle.canvas
         tableView.dataSource = self
         tableView.delegate = self
         tableView.keyboardDismissMode = .interactive
@@ -112,10 +114,14 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
         fatalError("init(coder:) has not been implemented")
     }
     
+    deinit {
+        pendingSearch?.cancel()
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = BrowserStyle.canvas
         installLayout()
         
         tableView.register(BookmarkItemCell.self, forCellReuseIdentifier: BookmarkItemCell.reuseIdentifier)
@@ -346,17 +352,13 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
             completion(self.deleteItem(at: indexPath))
         }
         
-        guard case let .bookmark(bookmark) = item else {
-            return UISwipeActionsConfiguration(actions: [deleteAction])
-        }
-        
         let editAction = UIContextualAction(style: .normal, title: NSLocalizedString("Edit", comment: "")) { [weak self] _, _, completion in
             guard let self else {
                 completion(false)
                 return
             }
             
-            self.editBookmark(bookmark)
+            self.editItem(item)
             completion(true)
         }
         editAction.backgroundColor = .systemBlue
@@ -397,19 +399,19 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
         let urls: [URL]
         let copyTitle: String
         let openTitle: String
-        let canDelete: Bool
+        let canEdit: Bool
         
         switch item {
         case let .bookmark(bookmark):
             urls = [bookmark.url]
             copyTitle = NSLocalizedString("Copy", comment: "")
             openTitle = NSLocalizedString("Open in New Tab", comment: "")
-            canDelete = true
+            canEdit = true
         case let .folder(folder):
             urls = bookmarkURLs(in: folder.guid)
             copyTitle = NSLocalizedString("Copy Contents", comment: "")
             openTitle = NSLocalizedString("Open in New Tabs", comment: "")
-            canDelete = !folder.isProtected
+            canEdit = !folder.isProtected
         }
         
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
@@ -443,7 +445,7 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
             }
             
             var actions: [UIMenuElement] = []
-            if case let .bookmark(bookmark) = item {
+            if canEdit {
                 actions.append(UIAction(
                     title: NSLocalizedString("Edit", comment: ""),
                     image: UIImage(named: "reynard.pencil")
@@ -452,11 +454,8 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
                         return
                     }
                     
-                    self.editBookmark(bookmark)
+                    self.editItem(item)
                 })
-            }
-            
-            if canDelete {
                 actions.append(UIAction(
                     title: NSLocalizedString("Delete", comment: ""),
                     image: UIImage(named: "reynard.trash"),
@@ -504,8 +503,15 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
     
     // MARK: - Actions
     
-    private func editBookmark(_ bookmark: BookmarkSnapshot) {
-        let viewController = EditBookmarkViewController(bookmark: bookmark, store: store)
+    private func editItem(_ item: BookmarkContentSnapshot) {
+        let viewController: UIViewController
+        switch item {
+        case let .bookmark(bookmark):
+            viewController = EditBookmarkViewController(bookmark: bookmark, store: store)
+        case let .folder(folder):
+            viewController = NewBookmarkFolderViewController(folder: folder, store: store)
+        }
+        
         let navigationController = UINavigationController(rootViewController: viewController)
         navigationController.modalPresentationStyle = .pageSheet
         present(navigationController, animated: true)
@@ -818,6 +824,8 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
     // MARK: - Search
     
     private func searchBookmarks(term: String, preserveFocusOnClear: Bool = false) {
+        pendingSearch?.cancel()
+        pendingSearch = nil
         let normalizedTerm = term.trimmingCharacters(in: .whitespacesAndNewlines)
         
         if normalizedTerm.isEmpty {
@@ -840,12 +848,9 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
         searchVersion += 1
         let generation = searchVersion
         
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            guard let self else {
-                return
-            }
-            
-            let searchResults = self.store.bookmarks(matching: normalizedTerm, limit: UX.searchResultLimit)
+        let limit = UX.searchResultLimit
+        let work = DispatchWorkItem { [weak self, store] in
+            let searchResults = store.bookmarks(matching: normalizedTerm, limit: limit)
             DispatchQueue.main.async { [weak self] in
                 guard let self else {
                     return
@@ -860,8 +865,10 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
                 self.tableView.reloadData()
             }
         }
+        pendingSearch = work
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + .milliseconds(85), execute: work)
     }
-    
+
     // MARK: - Toolbar
     
     private func updateToolbarItems(animated: Bool) {

@@ -7,25 +7,6 @@
 
 import Foundation
 
-struct UserDataSearchResult: Equatable {
-    enum Source {
-        case bookmark
-        case history
-        case tab
-    }
-    
-    let source: Source
-    let title: String
-    let url: URL
-    let tabID: UUID?
-    let lastVisitedAt: Date?
-}
-
-struct UserDataSearchResults {
-    let bestMatch: UserDataSearchResult?
-    let results: [UserDataSearchResult]
-}
-
 final class UserDataSearch {
     struct OpenTab {
         let id: UUID
@@ -51,64 +32,39 @@ final class UserDataSearch {
     
     // MARK: - Search
     
-    func search(query: String, openTabs: [OpenTab]) -> UserDataSearchResults {
-        let bestMatch = findBestMatch(query: query, openTabs: openTabs)
-        let results = findResults(query: query, openTabs: openTabs, bestMatch: bestMatch)
-        return UserDataSearchResults(bestMatch: bestMatch, results: results)
+    struct Sources {
+        let tabs: Bool
+        let history: Bool
+        let bookmarks: Bool
+
+        init(isPrivate: Bool) {
+            tabs = Prefs.SearchSettings.searchOpenedTabs
+            history = !isPrivate && Prefs.SearchSettings.searchBrowsingHistory
+            bookmarks = !isPrivate && Prefs.SearchSettings.searchBookmarks
+        }
     }
-    
-    private func findBestMatch(query: String, openTabs: [OpenTab]) -> UserDataSearchResult? {
+
+    func search(query: String, openTabs: [OpenTab], sources: Sources) -> UserDataSearchResults {
         let limit = Limits.bestMatchCandidateCount
-        let tabMatches = Prefs.SearchSettings.searchOpenedTabs
-        ? matchingOpenTabs(openTabs, query: query, limit: limit)
-        : []
-        let historyMatches = Prefs.SearchSettings.searchBrowsingHistory
-        ? historyStore.search(matching: query, limit: limit).items
-        : []
-        let bookmarkMatches = Prefs.SearchSettings.searchBookmarks
-        ? bookmarkStore.bookmarks(matchingPrefix: query, limit: limit)
-        : []
-        
-        var bestMatchCandidates: [UserDataSearchResult] = []
-        bestMatchCandidates += bookmarkMatches
-            .map(bookmarkResult)
-            .filter { SearchRanking.isBestMatchCandidate($0, query: query) }
-        bestMatchCandidates += tabMatches
-            .compactMap(tabResult)
-            .filter { SearchRanking.isBestMatchCandidate($0, query: query) }
-        bestMatchCandidates += historyMatches
-            .map(historyResult)
-            .filter { SearchRanking.isBestMatchCandidate($0, query: query) }
-        
-        return SearchRanking.rankedMatches(from: bestMatchCandidates, query: query, limit: 1).first
+        let tabs = sources.tabs
+            ? matchingOpenTabs(openTabs, query: query, limit: limit).compactMap(tabResult)
+            : []
+        let history = sources.history
+            ? historyStore.search(matching: query, limit: limit).items.map(historyResult)
+            : []
+        // The prefix index and full-text ranker have different semantics.
+        let prefixes = sources.bookmarks
+            ? bookmarkStore.bookmarks(matchingPrefix: query, limit: limit).map(bookmarkResult)
+            : []
+        let bookmarks = sources.bookmarks
+            ? bookmarkStore.bookmarks(matching: query, limit: limit).map(bookmarkResult)
+            : []
+        return SearchRanking.results(
+            query: query, primary: tabs + prefixes + history,
+            matches: tabs + bookmarks + history, limit: Limits.resultCount
+        )
     }
-    
-    private func findResults(
-        query: String,
-        openTabs: [OpenTab],
-        bestMatch: UserDataSearchResult?
-    ) -> [UserDataSearchResult] {
-        let limit = Limits.resultCount
-        let tabMatches = Prefs.SearchSettings.searchOpenedTabs
-        ? matchingOpenTabs(openTabs, query: query, limit: limit)
-        : []
-        let historyMatches = Prefs.SearchSettings.searchBrowsingHistory
-        ? historyStore.search(matching: query, limit: limit).items
-        : []
-        let bookmarkMatches = Prefs.SearchSettings.searchBookmarks
-        ? bookmarkStore.bookmarks(matching: query, limit: limit)
-        : []
-        
-        var matches: [UserDataSearchResult] = []
-        matches += tabMatches.compactMap(tabResult)
-        matches += historyMatches.map(historyResult)
-        matches += bookmarkMatches
-            .map(bookmarkResult)
-            .filter { $0.url != bestMatch?.url }
-        
-        return SearchRanking.rankedMatches(from: matches, query: query, limit: limit)
-    }
-    
+
     private func matchingOpenTabs(_ openTabs: [OpenTab], query: String, limit: Int) -> [OpenTab] {
         let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !normalizedQuery.isEmpty, limit > 0 else {

@@ -12,7 +12,8 @@ enum LibraryTabBarStyle {
         static let itemTitleFontSize: CGFloat = 10
     }
     
-    static func apply(to tabBar: UITabBar) {
+    static func apply(to tabBar: UITabBar, isPrivate: Bool = false) {
+        let accent = BrowserStyle.tint(isPrivate: isPrivate)
         let appearance = UITabBarAppearance()
         appearance.configureWithOpaqueBackground()
         appearance.backgroundColor = .systemBackground
@@ -22,15 +23,15 @@ enum LibraryTabBarStyle {
         [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance, appearance.compactInlineLayoutAppearance].forEach { itemAppearance in
             itemAppearance.normal.iconColor = .secondaryLabel
             itemAppearance.normal.titleTextAttributes = titleAttributes.merging([.foregroundColor: UIColor.secondaryLabel]) { _, new in new }
-            itemAppearance.selected.iconColor = .label
-            itemAppearance.selected.titleTextAttributes = titleAttributes.merging([.foregroundColor: UIColor.label]) { _, new in new }
+            itemAppearance.selected.iconColor = accent
+            itemAppearance.selected.titleTextAttributes = titleAttributes.merging([.foregroundColor: accent]) { _, new in new }
         }
         
         tabBar.standardAppearance = appearance
         if #available(iOS 15.0, *) {
             tabBar.scrollEdgeAppearance = appearance
         }
-        tabBar.tintColor = .label
+        tabBar.tintColor = accent
         tabBar.unselectedItemTintColor = .secondaryLabel
     }
 }

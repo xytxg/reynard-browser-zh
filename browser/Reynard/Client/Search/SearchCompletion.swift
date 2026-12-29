@@ -126,7 +126,9 @@ private extension SearchCompletion.Provider {
         }
         
         var components = URLComponents(string: endpoint)
-        components?.queryItems = queryItems
+        components?.percentEncodedQueryItems = queryItems.map {
+            URLQueryItem(name: $0.name, value: $0.value.map(SearchInput.encodedTerm))
+        }
         return components?.url
     }
 }
@@ -142,6 +144,7 @@ private extension SearchCompletion {
             return []
         }
         
+        var seen = Set<String>()
         return suggestions.prefix(maximumSuggestionCount).compactMap { value in
             guard let suggestion = value as? String else {
                 return nil
@@ -151,7 +154,8 @@ private extension SearchCompletion {
             guard !trimmed.isEmpty else {
                 return nil
             }
-            return String(trimmed.prefix(maximumSuggestionLength))
+            let term = String(trimmed.prefix(maximumSuggestionLength))
+            return seen.insert(term).inserted ? term : nil
         }
     }
     

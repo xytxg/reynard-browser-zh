@@ -30,6 +30,8 @@ class SettingsTableViewController: UITableViewController {
     }
     
     private func configureTableView() {
+        tableView.tintColor = BrowserStyle.accent
+        tableView.backgroundColor = BrowserStyle.canvas
         tableView.alwaysBounceVertical = true
         tableView.keyboardDismissMode = .interactive
         if #available(iOS 14.0, *) {

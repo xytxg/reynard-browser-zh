@@ -17,13 +17,17 @@ final class SearchPreferencesViewController: SettingsTableViewController {
             case .searchEngine:
                 return SettingsSectionText(headerTitle: NSLocalizedString("Search Engine", comment: ""))
             case .searchSuggestions:
-                return SettingsSectionText(headerTitle: NSLocalizedString("Search Suggestions", comment: ""))
+                return SettingsSectionText(
+                    headerTitle: NSLocalizedString("Search Suggestions", comment: ""),
+                    footerTitle: NSLocalizedString("Online suggestions send text to the selected provider. Private tabs never search your regular history or bookmarks.", tableName: "BrowserLocalizable", comment: "")
+                )
             }
         }
     }
     
     private enum SearchSuggestionsRow: CaseIterable {
         case showSearchSuggestions
+        case networkSuggestions
         case showInPrivateBrowsing
         case searchBrowsingHistory
         case searchBookmarks
@@ -32,6 +36,7 @@ final class SearchPreferencesViewController: SettingsTableViewController {
     }
     
     private let showSearchSuggestionsSwitch = UISwitch()
+    private let networkSwitch = UISwitch()
     private let showInPrivateBrowsingSwitch = UISwitch()
     private let searchBrowsingHistorySwitch = UISwitch()
     private let searchBookmarksSwitch = UISwitch()
@@ -107,6 +112,8 @@ final class SearchPreferencesViewController: SettingsTableViewController {
             switch SearchSuggestionsRow.allCases[indexPath.row] {
             case .showSearchSuggestions:
                 return switchCell(title: NSLocalizedString("Show Search Suggestions", comment: ""), accessoryView: showSearchSuggestionsSwitch)
+            case .networkSuggestions:
+                return switchCell(title: NSLocalizedString("Online Suggestions", tableName: "BrowserLocalizable", comment: ""), accessoryView: networkSwitch)
             case .showInPrivateBrowsing:
                 return switchCell(title: NSLocalizedString("Show in Private Browsing", comment: ""), accessoryView: showInPrivateBrowsingSwitch)
             case .searchBrowsingHistory:
@@ -143,7 +150,7 @@ final class SearchPreferencesViewController: SettingsTableViewController {
                 return
             }
             switch SearchSuggestionsRow.allCases[indexPath.row] {
-            case .showSearchSuggestions, .showInPrivateBrowsing, .searchBrowsingHistory, .searchBookmarks, .searchOpenedTabs:
+            case .showSearchSuggestions, .networkSuggestions, .showInPrivateBrowsing, .searchBrowsingHistory, .searchBookmarks, .searchOpenedTabs:
                 return
             case .searchSuggestionProvider:
                 navigationController?.pushViewController(SearchSuggestionProviderPreferencesViewController(), animated: true)
@@ -152,6 +159,7 @@ final class SearchPreferencesViewController: SettingsTableViewController {
     }
     
     private func configureSwitches() {
+        networkSwitch.addTarget(self, action: #selector(networkSwitchDidChange(_:)), for: .valueChanged)
         showSearchSuggestionsSwitch.addTarget(self, action: #selector(showSearchSuggestionsSwitchDidChange(_:)), for: .valueChanged)
         showInPrivateBrowsingSwitch.addTarget(self, action: #selector(showInPrivateBrowsingSwitchDidChange(_:)), for: .valueChanged)
         searchBrowsingHistorySwitch.addTarget(self, action: #selector(searchBrowsingHistorySwitchDidChange(_:)), for: .valueChanged)
@@ -160,6 +168,7 @@ final class SearchPreferencesViewController: SettingsTableViewController {
     }
     
     private func refreshDisplayedState() {
+        networkSwitch.isOn = Prefs.SearchSettings.networkSuggestions
         showSearchSuggestionsSwitch.isOn = Prefs.SearchSettings.showSearchSuggestions
         showInPrivateBrowsingSwitch.isOn = Prefs.SearchSettings.showSearchSuggestionsInPrivateBrowsing
         searchBrowsingHistorySwitch.isOn = Prefs.SearchSettings.searchBrowsingHistory
@@ -167,6 +176,10 @@ final class SearchPreferencesViewController: SettingsTableViewController {
         searchOpenedTabsSwitch.isOn = Prefs.SearchSettings.searchOpenedTabs
     }
     
+    @objc private func networkSwitchDidChange(_ sender: UISwitch) {
+        Prefs.SearchSettings.networkSuggestions = sender.isOn
+    }
+
     @objc private func showSearchSuggestionsSwitchDidChange(_ sender: UISwitch) {
         Prefs.SearchSettings.showSearchSuggestions = sender.isOn
     }

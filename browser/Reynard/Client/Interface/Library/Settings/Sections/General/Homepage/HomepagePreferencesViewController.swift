@@ -44,6 +44,7 @@ final class HomepagePreferencesViewController: SettingsTableViewController {
         case chooseWallpaper
     }
     
+    private let shortcutsSwitch = UISwitch()
     private let recommendationsSwitch = UISwitch()
     private let newUpdatesSwitch = UISwitch()
     private let showWallpaperSwitch = UISwitch()
@@ -95,7 +96,7 @@ final class HomepagePreferencesViewController: SettingsTableViewController {
         case .openingScreen:
             return HomepageOpeningScreen.allCases.count
         case .includeOnHomepage:
-            return HomepageSectionPreferencesViewController.OverviewRow.allCases.count
+            return 1 + HomepageSectionPreferencesViewController.OverviewRow.allCases.count
         case .homepageBanners:
             return HomepageBannerRow.allCases.count
         case .wallpaper:
@@ -128,11 +129,18 @@ final class HomepagePreferencesViewController: SettingsTableViewController {
             cell.accessoryType = Prefs.HomepageSettings.openingScreen == openingScreen ? .checkmark : .none
             return cell
         case .includeOnHomepage:
-            guard HomepageSectionPreferencesViewController.OverviewRow.allCases.indices.contains(indexPath.row) else {
+            if indexPath.row == 0 {
+                let cell = SettingsTableViewCell(style: .default, reuseIdentifier: nil)
+                cell.textLabel?.text = NSLocalizedString("Search and Shortcuts", tableName: "BrowserLocalizable", comment: "")
+                cell.selectionStyle = .none
+                cell.accessoryView = shortcutsSwitch
+                return cell
+            }
+            guard HomepageSectionPreferencesViewController.OverviewRow.allCases.indices.contains(indexPath.row - 1) else {
                 return UITableViewCell()
             }
             
-            let row = HomepageSectionPreferencesViewController.OverviewRow.allCases[indexPath.row]
+            let row = HomepageSectionPreferencesViewController.OverviewRow.allCases[indexPath.row - 1]
             let cell = SettingsTableViewCell(style: .value1, reuseIdentifier: nil)
             cell.textLabel?.text = row.title
             cell.detailTextLabel?.text = row.isEnabled ? NSLocalizedString("On", comment: "Enabled state") : NSLocalizedString("Off", comment: "Disabled state")
@@ -190,12 +198,12 @@ final class HomepagePreferencesViewController: SettingsTableViewController {
             Prefs.HomepageSettings.openingScreen = HomepageOpeningScreen.allCases[indexPath.row]
             tableView.reloadSections(IndexSet(integer: indexPath.section), with: .none)
         case .includeOnHomepage:
-            guard HomepageSectionPreferencesViewController.OverviewRow.allCases.indices.contains(indexPath.row) else {
+            guard HomepageSectionPreferencesViewController.OverviewRow.allCases.indices.contains(indexPath.row - 1) else {
                 return
             }
             
             let viewController = HomepageSectionPreferencesViewController(
-                preference: HomepageSectionPreferencesViewController.OverviewRow.allCases[indexPath.row].preference
+                preference: HomepageSectionPreferencesViewController.OverviewRow.allCases[indexPath.row - 1].preference
             )
             navigationController?.pushViewController(viewController, animated: true)
         case .homepageBanners:
@@ -215,17 +223,23 @@ final class HomepagePreferencesViewController: SettingsTableViewController {
     }
     
     private func configureSwitches() {
+        shortcutsSwitch.addTarget(self, action: #selector(shortcutsSwitchDidChange(_:)), for: .valueChanged)
         recommendationsSwitch.addTarget(self, action: #selector(recommendationsSwitchDidChange(_:)), for: .valueChanged)
         newUpdatesSwitch.addTarget(self, action: #selector(newUpdatesSwitchDidChange(_:)), for: .valueChanged)
         showWallpaperSwitch.addTarget(self, action: #selector(showWallpaperSwitchDidChange(_:)), for: .valueChanged)
     }
     
     private func refreshDisplayedState() {
+        shortcutsSwitch.isOn = Prefs.HomepageSettings.showsShortcuts
         recommendationsSwitch.isOn = Prefs.HomepageSettings.showsRecommendations
         newUpdatesSwitch.isOn = Prefs.HomepageSettings.showsNewUpdates
         showWallpaperSwitch.isOn = Prefs.HomepageSettings.showsWallpaper
     }
     
+    @objc private func shortcutsSwitchDidChange(_ sender: UISwitch) {
+        Prefs.HomepageSettings.showsShortcuts = sender.isOn
+    }
+
     @objc private func recommendationsSwitchDidChange(_ sender: UISwitch) {
         Prefs.HomepageSettings.showsRecommendations = sender.isOn
     }

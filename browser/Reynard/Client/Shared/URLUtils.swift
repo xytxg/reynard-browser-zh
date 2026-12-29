@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Network
 
 enum URLUtils {
     struct URLMatchComponents {
@@ -13,7 +14,9 @@ enum URLUtils {
         let suffix: String
     }
     
-    static func isWebURL(_ url: URL) -> Bool {
+    private static let displayStringMaximumLength = 512
+    
+    nonisolated static func isWebURL(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased(),
               let host = url.host,
               !host.isEmpty else {
@@ -61,6 +64,15 @@ enum URLUtils {
         }
         
         return trimmedValue
+    }
+    
+    static func isBlankURL(_ urlString: String?) -> Bool {
+        guard let urlString = urlString?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !urlString.isEmpty else {
+            return true
+        }
+        
+        return urlString.lowercased().hasPrefix("about:blank")
     }
     
     static func fixTLDTypo(in value: String) -> String {
@@ -185,6 +197,32 @@ enum URLUtils {
         return host
     }
     
+    static func highLevelDomain(fromHost host: String, isPublicSuffix: (String) -> Bool) -> String? {
+        guard !host.isEmpty else {
+            return nil
+        }
+        
+        let isIPAddress = IPv4Address(host) != nil || IPv6Address(host) != nil
+        guard !isIPAddress else {
+            return host
+        }
+        
+        guard host.utf8.count <= 254 else { return nil }
+        let components = host.components(separatedBy: ".")
+        var domain = ""
+        var foundTopLevelDomain = false
+        for index in components.indices.reversed() {
+            domain = components[index...].joined(separator: ".")
+            if isPublicSuffix(domain) {
+                foundTopLevelDomain = true
+            } else if foundTopLevelDomain {
+                break
+            }
+        }
+        
+        return foundTopLevelDomain ? domain : nil
+    }
+    
     static func displayString(for url: URL) -> String {
         strippedURLString(url.absoluteString, trimsTrailingSlash: true)
     }
@@ -196,6 +234,24 @@ enum URLUtils {
         }
         
         return host
+    }
+    
+    static func titleDisplayString(for title: String, url: String?) -> String {
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmedTitle.isEmpty else {
+            return trimmedTitle
+        }
+        
+        guard let value = restorableURL(from: url).map({ String($0.prefix(displayStringMaximumLength)) }) else {
+            return NSLocalizedString("Untitled", comment: "")
+        }
+        
+        if let url = URL(string: value),
+           isWebURL(url) {
+            return hostDisplayString(for: url)
+        }
+        
+        return strippedURLString(value, trimsTrailingSlash: true)
     }
     
     static func strippedURLString(
@@ -318,5 +374,44 @@ enum URLUtils {
         }
         
         return value
+    }
+}
+
+// MARK: - Favicon scopes
+
+extension URLUtils {
+    // Read and write the same bounded hierarchy. A path may contain thousands
+    // of segments, and forming every possible prefix would take quadratic space.
+    private static func iconPath(_ path: String, directoryOnly: Bool = false) -> ArraySlice<Substring> {
+        guard path.utf8.count <= 4096 else { return [] }
+        var segments = path.split(separator: "/", maxSplits: 32)[...]
+        if directoryOnly && !path.hasSuffix("/") && !segments.isEmpty {
+            segments = segments.dropLast()
+        }
+        return segments.prefix(32)
+    }
+
+    static func faviconLookupKeys(for page: URL) -> [String] {
+        guard let origin = httpOriginString(for: page) else { return [] }
+        var keys = [origin]
+        var current = origin
+        for segment in iconPath(page.path) {
+            current += "/"
+            current.append(contentsOf: segment)
+            keys.append(current)
+        }
+        return keys.reversed()
+    }
+
+    static func faviconScopeKey(for page: URL, iconURL: URL) -> String {
+        guard let origin = httpOriginString(for: page) else { return page.absoluteString }
+        guard normalizedHost(page.host) == normalizedHost(iconURL.host) else { return origin }
+        var scope = origin
+        for (part, directory) in zip(iconPath(page.path), iconPath(iconURL.path, directoryOnly: true)) {
+            guard part == directory else { break }
+            scope += "/"
+            scope.append(contentsOf: part)
+        }
+        return scope
     }
 }

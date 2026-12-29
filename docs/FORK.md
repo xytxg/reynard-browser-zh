@@ -1,4 +1,4 @@
-# Reynard Browser 简体中文分支说明 · Simplified Chinese Fork Notes
+# Reynard Browser 客户端分支说明 · iOS Client Fork Notes
 
 [![Build Release](https://github.com/xytxg/reynard-browser-zh/actions/workflows/build-release.yml/badge.svg)](https://github.com/xytxg/reynard-browser-zh/actions/workflows/build-release.yml)
 [![Unsigned IPA checks (main)](https://github.com/xytxg/reynard-browser-zh/actions/workflows/build-unsigned-ipa.yml/badge.svg?branch=main)](https://github.com/xytxg/reynard-browser-zh/actions/workflows/build-unsigned-ipa.yml?query=branch%3Amain)
@@ -14,8 +14,8 @@
 
 本仓库 [xytxg/reynard-browser-zh](https://github.com/xytxg/reynard-browser-zh) 是
 [minh-ton/reynard-browser](https://github.com/minh-ton/reynard-browser)（Reynard，基于 Gecko 的 iOS 浏览器）的
-简体中文维护分支。浏览器本身的设计、Gecko 移植和绝大部分代码来自上游作者 Minh Ton；本分支只做汉化、
-修复与加固、CI 与发布流程。本文只列出能在本仓库文件或提交中核对的内容；文中提交号均为本仓库 `main` 上的提交。
+独立维护分支。原始浏览器架构、Gecko 移植和大部分代码来自上游作者 Minh Ton。
+本分支开发[原生主页、搜索、标签管理和资料库](CLIENT.md)，并维护简体中文资源、兼容性修复、测试与发布流程。
 
 各徽章含义：**Build Release** 是唯一的正式发布流水线（推送 `v*` 标签触发；`main` 的普通推送会被跳过）；
 **Unsigned IPA checks** 是每次推送 `main` 与每个 PR 都会运行的快速检查（本地化、项目安全检查、纯 Swift 测试与语法解析）；
@@ -23,7 +23,7 @@
 
 ### 1. 同步方式与当前基线
 
-本分支与上游**没有共享 Git 历史**。每次同步把上游新提交用 `git format-patch` 导出，再以 `git am -3`
+本分支与上游**没有共享 Git 历史**。此前同步把上游新提交用 `git format-patch` 导出，再以 `git am -3`
 应用到同步分支（`sync/upstream-*`），保留上游作者与提交信息；需要本分支改动的提交在提交信息末尾加
 `[reynard-browser-zh]` 注记。同步分支先由 **Build three unsigned IPA variants** 完整构建三个安装包，
 通过后经 Pull Request 合并到 `main`，再推送 `vX.Y.Z-zh.N` 标签由 **Build Release** 发布。
@@ -33,11 +33,11 @@
 | 字段 | 值 |
 | --- | --- |
 | 上游仓库 | `https://github.com/minh-ton/reynard-browser` |
-| 已合并到的上游提交 | `e168b57d07233bda5258304f774c8598a63f108c`（Reynard 0.25.0 之后的 `main`；其中 `1be4fb1` 标签栏重做暂未引入） |
-| 上一次基线 | `27412b3a9ddc6fae0ae6e7f784f96ef00d15e43a`（Reynard 0.25.0，v0.25.0-zh.1） |
-| Gecko | `FIREFOX_162_0_RELEASE`，固定提交 `e1faf9f52600559fe0ac1366c4f05c58cf746cd7` |
-| 合并日期 | 2026-12-15（同步分支 `sync/upstream-emoji-600`） |
-| 方式 | `6114ed61..25aa6da1`、`25aa6da1..55919a66`、`55919a66..860bb6f4`、`860bb6f4..6e84bfca`、`6e84bfca..e5276402`、`e5276402..072dc3a5`、`072dc3a5..8ded3486`、`8ded3486..bade4045`、`bade4045..fde6cbfe`、`fde6cbfe..337bc701`、`337bc701..a48d085e`、`a48d085e..50af2523`、`50af2523..27412b3a`、`27412b3a..e168b57`（跳过 `1be4fb1`）十四段 `git format-patch` + `git am -3` |
+| 已合并到的上游提交 | `5c10e7077c0d51a7d9c52acc7da76957d406a655`（0.26.1 之后，已合入标签栏重做） |
+| 上一次基线 | `e168b57d07233bda5258304f774c8598a63f108c`（v0.25.0-zh.2） |
+| Gecko | `FIREFOX_162_0_2_RELEASE`，固定提交 `240969af5975604545e2a230c17bcb3868808f45` |
+| 合并日期 | 2026-12-27 |
+| 方式 | 基于 `7143ada` 三方合并，纳入 `1be4fb1` 与 `e168b57..5c10e70` 的客户端和内核更新。保留本分支的 CI、更新源和安全校验。 |
 
 各版本的同步内容见 [`CHANGELOG.md`](../CHANGELOG.md)。
 
@@ -45,18 +45,19 @@
 
 当 iOS 首选语言为简体中文时自动使用中文，英文资源保留。数字由
 `node tools/tests/validate-localizations.js` 输出，并与上游同一基线（`27412b3a`）的同名字符串表逐键比对得出
-（统计时本仓库为同步分支 `sync/upstream-0.25.0`；上游表中值为空的 `zh-Hans` 按“缺少中文”计）。校验脚本会检查每个键都有 `zh-Hans` 译文、占位符一致，
+（以下为历史统计，当前总数以校验脚本为准。统计时本仓库为同步分支 `sync/upstream-0.25.0`；上游表中值为空的 `zh-Hans` 按“缺少中文”计）。校验脚本会检查每个键都有 `zh-Hans` 译文、占位符一致，
 以及源码中 `NSLocalizedString` 的键都已收录。
 
 | 范围 | 文件 | 条数 | 其中来自本分支 |
 | --- | --- | --- | --- |
 | 应用界面 | `browser/Reynard/Resources/Localizable.xcstrings` | 599（全部有中文） | 48 条为上游目录中没有的键；62 条与上游中文不同（上游 0.25.0 为此前缺少中文的 114 个键补上译文，其中 47 条与本分支已有译文不同，本分支保留原译文；另有 15 条为本分支修订的上游中文）；其余 489 条与上游中文一致（含上游 0.25.0 补上、与本分支原译文相同的 67 条） |
+| 客户端改版 | `browser/Reynard/Resources/BrowserLocalizable.xcstrings` | 18 | 18（独立维护的客户端界面） |
 | 附加组件 | `browser/Reynard/Client/Interface/Addons/AddonLocalizable.xcstrings` | 72 | 0（上游自带中文，本分支只做校验） |
 | 设置 | `browser/Reynard/Client/Interface/Library/Settings/SettingsLocalizable.xcstrings` | 50 | 9（均为上游目录中没有的键） |
 | 网页错误页 | `browser/Reynard/Client/Interface/ContentView/WebContentErrorLocalizable.xcstrings` | 69 | 0（上游 `6c8ca44d`，即本仓库 `de6f0ef1`，随错误页一同带来 Firefox 中文译文；本分支在 `e769b573` 中把该表纳入校验） |
 | 系统权限说明与显示名 | 3 个 `zh-Hans.lproj/InfoPlist.strings`（主应用 7 条、OpenIn 扩展 1 条、Helper 扩展 1 条） | 9 | 9（上游没有这些文件） |
 
-四个字符串表合计 790 条，`InfoPlist.strings` 另有 9 条。本分支的中文工作量以“来自本分支”一列为准，
+五个字符串表合计 808 条，`InfoPlist.strings` 另有 9 条。本分支的中文工作量以“来自本分支”一列为准，
 不应把上游已提供的中文计入。
 
 ### 3. 修复与加固
@@ -141,22 +142,21 @@
 | 方面 | 本分支的做法 | 文件 / 提交 |
 | --- | --- | --- |
 | iOS 13 兼容 | 发布包最低系统 iOS 13.0。额外的运行时可用性补丁：`NativeLayerCA.mm` 的 iOS 14/15 接口加 `@available` 保护；Firefox 156 起使用的 iOS 14 HDR 色彩空间常量加保护；Gecko 链接时显式加入 `libclang_rt.ios.a`，使可用性检查在新 SDK 下正常工作；私有类 `_UIContextMenuStyle` 改为弱链接（`API_AVAILABLE(ios(14.0))`）；私有函数 `_UIUpdateRequestActivate`/`_UIUpdateRequestDeactivate` 弱链接并在调用前检查；私有类 `_UIPortalView`、`_UIParallaxTransitionPanGestureRecognizer` 弱链接并在使用前检查。 | `patches/zz-compat/iOS13RuntimeAvailability.patch`（`46a3d127`、`44387bc9`、`e967e530`）；`tools/development/build-gecko.sh`（`0fca4e07`）；`browser/Reynard/Bridging/UIKit+Private.h`（`980335dc`、`eedf183d`、`e9313885`） |
-| iOS 27 SDK 检查 | 上游自 `40bb028a` 起改用 Xcode 27.2 构建并关闭部署目标检查；本分支发布包仍用 Xcode 26 构建、保持 iOS 13 目标，另用 Xcode 27 单独编译（含重新构建 ZIPFoundation，因为 `.swiftmodule` 只能被同版本编译器加载）并检查 iOS 27 SDK 加载命令；打包时把无扩展名的 `XUL` 规范化为 `XUL.dylib`。上游同期改写的分段构建工作流未采用，本分支沿用自己的分段续编（见下文）。 | `06d0c4ed`、`74e4a986`；`tools/release/create-unsigned-ipa.sh`、`tools/release/verify-unsigned-ipa.py` |
+| iOS 27 SDK 检查 | 上游自 `40bb028a` 起改用 Xcode 27.2 构建并关闭部署目标检查；本分支发布包仍用 Xcode 26 构建、保持 iOS 13 目标，另用 Xcode 27 单独编译（含重新构建 ZIPFoundation，因为 `.swiftmodule` 只能被同版本编译器加载）并检查 iOS 27 SDK 加载命令；普通版打包时把无扩展名的 `XUL` 规范化为 `XUL.dylib`。上游同期改写的分段构建工作流未采用，本分支沿用自己的分段续编（见下文）。 | `06d0c4ed`、`74e4a986`；`tools/release/create-unsigned-ipa.sh`、`tools/release/verify-unsigned-ipa.py` |
 | AppleVT（VideoToolbox） | 把 iOS 17 解码器键与 iOS 17.4 编码器键的引用放进对应的运行时可用性分支，不再在 iOS 13 上引用。 | `patches/dom/media/platforms/apple/AppleVTDecoder.cpp.patch`、`AppleVTEncoder.cpp.patch`（`bba67053`） |
-| JIT 开发者磁盘映像（DDI） | 上游从 `github.com/doronz88/DeveloperDiskImage/raw/refs/heads/main` 下载且不校验哈希；本分支固定到 `doronz88/DeveloperDiskImage` 修订 `6eae353ae694bda1c421d4a3eee5459ae59c99a1`，只允许 `raw.githubusercontent.com`，Cryptex（iOS 26.4+，5 个文件）与 Personalized（iOS 26.4 以下，3 个文件）均校验大小与 SHA-256，失败即清理。 | `browser/Reynard/JIT/RPPairing/DDIManager.swift`（`e967e530`、`23abe1c2`、`3b69b2eb`） |
+| JIT 开发者磁盘映像（DDI） | 上游从 `github.com/doronz88/DeveloperDiskImage/raw/refs/heads/main` 下载且不校验哈希；本分支固定到 `doronz88/DeveloperDiskImage` 修订 `6eae353ae694bda1c421d4a3eee5459ae59c99a1`，只允许 `raw.githubusercontent.com`，Cryptex（iOS 26.4+，5 个文件）与 Personalized（iOS 26.4 以下，3 个文件）均校验大小与 SHA-256，失败即清理。 | `browser/Reynard/JIT/Pairing/DDIManager.swift`（`e967e530`、`23abe1c2`、`3b69b2eb`） |
 | ZIP 读取 | 上游用 ZIPFoundation 读取附加组件图标与导入文件，自 `40bb028a` 起由 `tools/development/build-deps.sh` 从固定提交 `e7048f05`（0.9.21）编译为静态库；本分支所有不可信 ZIP 都经 `BoundedZipArchive` 读取（见第 3 节第 13、14 条），项目安全检查断言该固定提交，ZIP 限制测试使用同一版本。上游从 `Reynard.xcconfig` 删除 `SWIFT_OBJC_BRIDGING_HEADER` 不影响本分支：6 个 Swift 目标配置在工程文件中仍各自设置桥接头（含 `UIKit+Private.h`），并由安全检查断言。 | `BoundedZipArchive.swift`（`d4831742`、`e3c210d2`）、`tools/tests/validate-project-safety.js` |
 | 越狱包依赖 | 打包时下载的上游 0.10.0 IPA 及从中取出的 `libswift_Concurrency.dylib` 均固定 SHA-256。 | `tools/release/create-ipa.sh`（`3a9aa1c2`） |
 | 更新 / 下载 | 见第 3 节 1–6 条。 | 同上 |
 | CI：Gecko 分段续编 | 冷编译的 Gecko 每种变体最多 4 段（`p1`–`p4`）；每段在作业开始 320 分钟后停止，把整个对象目录、`~/.mozbuild` 引导工具链与 sccache 上传为 artifact，下一段在相同路径与相同 Rust/Xcode/sccache 版本下续编，续编前校验 configure 记录的工具路径。构建设置 `MOZ_NOSPAM=1`（不调用 terminal-notifier）；启动 10 分钟无输出即打印进程树、mach 的 Python/原生栈与 syspolicyd 日志，清理 `~/.mozbuild/glean` 与虚拟环境锁后在同一轮重启，最多重试 2 次，仍卡住才以状态 70 失败；状态 70 的作业不保存依赖缓存。 | `.github/workflows/build-gecko.yml`、`tools/development/build-gecko-pass.sh`（`a101aa5a`、`5125b199`、`3b92b753`、`6f968111`） |
-| CI：三种 IPA 变体 | 与上游相同的三个包：`Reynard.ipa`、`Reynard-TrollStore.tipa`（共用 standard Gecko）与 `Reynard-Jailbroken.ipa`（关闭 jemalloc 的独立 Gecko）。全部未签名，打包后检查架构、残留签名、构建号、中文资源与 ZIP 完整性。 | `.github/workflows/build.yml`、`build-three-ipa.yml`、`tools/release/verify-unsigned-ipa.py` |
+| CI：三种 IPA 变体 | 与上游相同的三个包：`Reynard.ipa`、`Reynard-TrollStore.tipa`（共用 standard Gecko）与 `Reynard-Jailbroken.ipa`（关闭 jemalloc 的独立 Gecko）。普通版移除签名。TrollStore 和越狱版保留本地签名组件。三个包分别检查架构、签名结构、构建号、中文资源与 ZIP 完整性。 | `.github/workflows/build.yml`、`build-three-ipa.yml`、`tools/release/verify-unsigned-ipa.py` |
 | CI：发布 | `build-release.yml` 是唯一的正式发布流水线：只响应 `v*` 标签、`main` 上带 `[release]` 的提交或手动重建；构建前校验标签格式、版本号与 `CURRENT_VERSION` 一致、已存在的标签必须指向同一提交；发布三个包及各自 `.sha256`。上游的官方 AltStore 源（`.github/source.json`）及其更新工作流（`update_source.yml`、`update_source.py`）已删除。 | `.github/workflows/build-release.yml`（`3a9aa1c2`） |
 | 版本号 | 标签格式 `vX.Y.Z-zh.N`：`X.Y.Z` 必须等于 `browser/Configuration/Reynard.xcconfig` 的 `CURRENT_VERSION`，同一上游版本重新发布时 `N` 递增（如 `v0.18.0-zh.1` → `v0.18.0-zh.2`）。安装包 `CFBundleVersion` 为发布运行号，Release 正文带 `<!-- reynard-update-build: N -->`，应用内更新据此比较同版本的新旧。 | `build-release.yml`、`BrowserUpdatePolicy.swift`、`tools/tests/validate-project-safety.js`（`980335dc`） |
 | 链接 | 应用内更新、关于页、错误页崩溃报告、性能建议页的 TrollStore 下载均指向本仓库；手动启用 JIT 的教程仍指向上游 Wiki。 | `BrowserUpdates.swift`、`BrowserUpdatePolicy.swift`、`AboutSettingsSection.swift`、`WebContentErrorView.swift`、`PerformanceRecommendationViewController.swift` |
 
 ### 5. 安装包与校验
 
-正式安装包在 [Releases](https://github.com/xytxg/reynard-browser-zh/releases) 发布，均为**未签名**，
-需自行用 AltStore、SideStore、TrollStore 等方式签名安装。每个安装包附带 `.sha256` 文件，可用
+正式安装包在 [Releases](https://github.com/xytxg/reynard-browser-zh/releases) 发布。按[安装指南](../README.zh-CN.md)选择与设备匹配的版本。每个安装包附带 `.sha256` 文件，可用
 `shasum -a 256 -c Reynard.ipa.sha256` 校验。能否安装、能否启用 JIT 取决于 iOS 版本与签名方式；
 构建成功不等于已在真机上验证。
 
@@ -170,11 +170,10 @@
 
 ## English
 
-[xytxg/reynard-browser-zh](https://github.com/xytxg/reynard-browser-zh) is the Simplified Chinese maintenance fork of
-[minh-ton/reynard-browser](https://github.com/minh-ton/reynard-browser) (Reynard, a Gecko-based browser for iOS).
-The browser's design, the Gecko port and most of the code come from the upstream author, Minh Ton; this fork adds
-localization, fixes and hardening, and its own CI and release pipeline. Everything below can be checked against a file
-or a commit in this repository; commit hashes refer to this repository's `main`.
+[xytxg/reynard-browser-zh](https://github.com/xytxg/reynard-browser-zh) is an independent iOS client based on
+[minh-ton/reynard-browser](https://github.com/minh-ton/reynard-browser). The original browser architecture, Gecko port
+and most of the code come from Minh Ton. This fork develops the [native home, search, tabs and library](CLIENT.md)
+and maintains Simplified Chinese localization, reliability fixes, tests and release automation.
 
 What the badges mean: **Build Release** is the only formal release pipeline (it runs for pushed `v*` tags; ordinary
 pushes to `main` are skipped); **Unsigned IPA checks** is the quick check run on every push to `main` and every pull
@@ -194,11 +193,11 @@ The current baseline is recorded in [`.github/upstream-sync.json`](../.github/up
 | Field | Value |
 | --- | --- |
 | Upstream repository | `https://github.com/minh-ton/reynard-browser` |
-| Upstream commit merged up to | `e168b57d07233bda5258304f774c8598a63f108c` (`main` after Reynard 0.25.0; the `1be4fb1` tab bar redesign is not applied yet) |
-| Previous baseline | `27412b3a9ddc6fae0ae6e7f784f96ef00d15e43a` (Reynard 0.25.0, v0.25.0-zh.1) |
-| Gecko | `FIREFOX_162_0_RELEASE`, pinned commit `e1faf9f52600559fe0ac1366c4f05c58cf746cd7` |
-| Integration date | 2026-12-15 (sync branch `sync/upstream-emoji-600`) |
-| Method | `git format-patch` + `git am -3` in fourteen ranges: `6114ed61..25aa6da1`, `25aa6da1..55919a66`, `55919a66..860bb6f4`, `860bb6f4..6e84bfca`, `6e84bfca..e5276402`, `e5276402..072dc3a5`, `072dc3a5..8ded3486`, `8ded3486..bade4045`, `bade4045..fde6cbfe`, `fde6cbfe..337bc701`, `337bc701..a48d085e`, `a48d085e..50af2523`, `50af2523..27412b3a`, `27412b3a..e168b57` (skipping `1be4fb1`) |
+| Upstream commit merged up to | `5c10e7077c0d51a7d9c52acc7da76957d406a655` (after 0.26.1, including the tab bar redesign) |
+| Previous baseline | `e168b57d07233bda5258304f774c8598a63f108c` (v0.25.0-zh.2) |
+| Gecko | `FIREFOX_162_0_2_RELEASE`, pinned commit `240969af5975604545e2a230c17bcb3868808f45` |
+| Integration date | 2026-12-27 |
+| Method | Three-way tree merge from `7143ada`, including `1be4fb1` and the client and engine changes in `e168b57..5c10e70`. Local CI, update sources and safety checks retained. |
 
 What each sync brought in is listed in [`CHANGELOG.md`](../CHANGELOG.md) (in Chinese).
 
@@ -206,18 +205,19 @@ What each sync brought in is listed in [`CHANGELOG.md`](../CHANGELOG.md) (in Chi
 
 The app switches to Simplified Chinese when it is the preferred iOS language; English resources are kept. The numbers
 come from `node tools/tests/validate-localizations.js` and from a key-by-key comparison with the same string tables at the
-upstream baseline (`27412b3a`), counted on this repository's sync branch `sync/upstream-0.25.0` (an empty upstream `zh-Hans` value counts as missing). The script checks that every key has a
+upstream baseline (`27412b3a`), historical counts on this repository's sync branch `sync/upstream-0.25.0` (an empty upstream `zh-Hans` value counts as missing). The script checks that every key has a
 `zh-Hans` value with matching placeholders and that every `NSLocalizedString` key used in the source is in a table.
 
 | Scope | File | Entries | Contributed by this fork |
 | --- | --- | --- | --- |
 | App UI | `browser/Reynard/Resources/Localizable.xcstrings` | 599 (all translated) | 48 keys not in the upstream table; 62 entries differ from upstream's Chinese (upstream 0.25.0 filled 114 keys that had no Chinese; 47 of those differ from the fork's existing translation, which the fork keeps; the other 15 are fork revisions of upstream Chinese); the other 489 match upstream's Chinese (including 67 that upstream 0.25.0 filled with the same text as the fork) |
+| Native redesign | `browser/Reynard/Resources/BrowserLocalizable.xcstrings` | 18 | 18 (client-specific strings) |
 | Add-ons | `browser/Reynard/Client/Interface/Addons/AddonLocalizable.xcstrings` | 72 | 0 (upstream ships Chinese; the fork only validates it) |
 | Settings | `browser/Reynard/Client/Interface/Library/Settings/SettingsLocalizable.xcstrings` | 50 | 9 (all keys not in the upstream table) |
 | Web error pages | `browser/Reynard/Client/Interface/ContentView/WebContentErrorLocalizable.xcstrings` | 69 | 0 (upstream `6c8ca44d`, `de6f0ef1` in this repository, brought Firefox's Chinese with the error pages; the fork added the table to validation in `e769b573`) |
 | Permission prompts and display names | three `zh-Hans.lproj/InfoPlist.strings` (app 7, OpenIn extension 1, Helper extension 1) | 9 | 9 (upstream has no such files) |
 
-The four string tables hold 790 entries, plus 9 in `InfoPlist.strings`. The fork's own translation work is the
+The five string tables hold 808 entries, plus 9 in `InfoPlist.strings`. The fork's own translation work is the
 "Contributed by this fork" column; Chinese already provided upstream should not be counted as the fork's.
 
 ### 3. Fixes and hardening
@@ -335,22 +335,21 @@ pushes to `main`.
 | Area | What this fork does | Files / commits |
 | --- | --- | --- |
 | iOS 13 compatibility | Shipping packages target iOS 13.0. Extra runtime-availability patches: `@available` guards for iOS 14/15 APIs in `NativeLayerCA.mm`; a guard for the iOS 14 HDR color-space constants used since Firefox 156; `libclang_rt.ios.a` linked explicitly into Gecko so availability checks work with newer SDKs; the private `_UIContextMenuStyle` class weak-linked (`API_AVAILABLE(ios(14.0))`); the private `_UIUpdateRequestActivate`/`_UIUpdateRequestDeactivate` functions weak-linked and checked before use; the private `_UIPortalView` and `_UIParallaxTransitionPanGestureRecognizer` classes weak-linked and checked before use. | `patches/zz-compat/iOS13RuntimeAvailability.patch` (`46a3d127`, `44387bc9`, `e967e530`); `tools/development/build-gecko.sh` (`0fca4e07`); `browser/Reynard/Bridging/UIKit+Private.h` (`980335dc`, `eedf183d`, `e9313885`) |
-| iOS 27 SDK checks | Upstream builds with Xcode 27.2 since `40bb028a` and turns off the deployment-target diagnostic; this fork still builds packages with Xcode 26 at the iOS 13 target, and a separate Xcode 27 build (which rebuilds ZIPFoundation, since a `.swiftmodule` only loads in the compiler that made it) checks the iOS 27 SDK load commands; packaging renames the extensionless `XUL` to `XUL.dylib`. Upstream's rewritten staged build workflow is not adopted; the fork keeps its own resumable passes (below). | `06d0c4ed`, `74e4a986`; `tools/release/create-unsigned-ipa.sh`, `tools/release/verify-unsigned-ipa.py` |
+| iOS 27 SDK checks | Upstream builds with Xcode 27.2 since `40bb028a` and turns off the deployment-target diagnostic; this fork still builds packages with Xcode 26 at the iOS 13 target, and a separate Xcode 27 build (which rebuilds ZIPFoundation, since a `.swiftmodule` only loads in the compiler that made it) checks the iOS 27 SDK load commands; the standard package renames the extensionless `XUL` to `XUL.dylib`. Upstream's rewritten staged build workflow is not adopted; the fork keeps its own resumable passes (below). | `06d0c4ed`, `74e4a986`; `tools/release/create-unsigned-ipa.sh`, `tools/release/verify-unsigned-ipa.py` |
 | AppleVT (VideoToolbox) | References to the iOS 17 decoder key and iOS 17.4 encoder keys are moved inside their runtime-availability branches, so iOS 13 never touches them. | `patches/dom/media/platforms/apple/AppleVTDecoder.cpp.patch`, `AppleVTEncoder.cpp.patch` (`bba67053`) |
-| JIT Developer Disk Image (DDI) | Upstream downloads from `github.com/doronz88/DeveloperDiskImage/raw/refs/heads/main` without hash checks; this fork pins `doronz88/DeveloperDiskImage` at revision `6eae353ae694bda1c421d4a3eee5459ae59c99a1`, allows only `raw.githubusercontent.com`, and verifies size and SHA-256 of both the Cryptex set (iOS 26.4+, 5 files) and the Personalized set (below iOS 26.4, 3 files), deleting them on failure. | `browser/Reynard/JIT/RPPairing/DDIManager.swift` (`e967e530`, `23abe1c2`, `3b69b2eb`) |
+| JIT Developer Disk Image (DDI) | Upstream downloads from `github.com/doronz88/DeveloperDiskImage/raw/refs/heads/main` without hash checks; this fork pins `doronz88/DeveloperDiskImage` at revision `6eae353ae694bda1c421d4a3eee5459ae59c99a1`, allows only `raw.githubusercontent.com`, and verifies size and SHA-256 of both the Cryptex set (iOS 26.4+, 5 files) and the Personalized set (below iOS 26.4, 3 files), deleting them on failure. | `browser/Reynard/JIT/Pairing/DDIManager.swift` (`e967e530`, `23abe1c2`, `3b69b2eb`) |
 | ZIP reading | Upstream reads add-on icons and imported files with ZIPFoundation, built since `40bb028a` as a static library from pinned commit `e7048f05` (0.9.21) by `tools/development/build-deps.sh`; in this fork every untrusted ZIP goes through `BoundedZipArchive` (items 13 and 14 in section 3), the project safety check asserts the pinned commit, and the ZIP limit tests use the same version. Upstream removing `SWIFT_OBJC_BRIDGING_HEADER` from `Reynard.xcconfig` does not affect the fork: the 6 Swift target configurations still set the bridging header (which imports `UIKit+Private.h`) in the project file, which the safety check asserts. | `BoundedZipArchive.swift` (`d4831742`, `e3c210d2`), `tools/tests/validate-project-safety.js` |
 | Jailbroken package dependency | The upstream 0.10.0 IPA downloaded at packaging time and the `libswift_Concurrency.dylib` extracted from it are pinned by SHA-256. | `tools/release/create-ipa.sh` (`3a9aa1c2`) |
 | Updates / downloads | See items 1–6 in section 3. | As above |
 | CI: multi-pass Gecko | A cold Gecko build runs in up to 4 passes per flavor (`p1`–`p4`). Each pass stops 320 minutes after its job starts and uploads the whole object directory, the `~/.mozbuild` bootstrap toolchain and sccache as an artifact; the next pass resumes at the same paths with the same Rust/Xcode/sccache versions and first verifies the tool paths recorded by configure. Builds set `MOZ_NOSPAM=1` (no terminal-notifier), and a build with no output 10 minutes after starting prints its processes, mach's Python and native stacks and the syspolicyd log, clears `~/.mozbuild/glean` and virtualenv locks and starts again in the same pass (up to 2 retries); only then does it fail with status 70, and such a job does not save the dependency cache. | `.github/workflows/build-gecko.yml`, `tools/development/build-gecko-pass.sh` (`a101aa5a`, `5125b199`, `3b92b753`, `6f968111`) |
-| CI: three IPA variants | The same three packages as upstream: `Reynard.ipa` and `Reynard-TrollStore.tipa` (sharing the standard Gecko) and `Reynard-Jailbroken.ipa` (a separate Gecko with jemalloc disabled). All are unsigned; packaging checks architecture, leftover signatures, build numbers, Chinese resources and ZIP integrity. | `.github/workflows/build.yml`, `build-three-ipa.yml`, `tools/release/verify-unsigned-ipa.py` |
+| CI: three IPA variants | The same three packages as upstream: `Reynard.ipa` and `Reynard-TrollStore.tipa` (sharing the standard Gecko) and `Reynard-Jailbroken.ipa` (a separate Gecko with jemalloc disabled). The standard IPA is unsigned. The other variants include locally signed components. Each package is checked for the expected layout, signature commands, architecture, build numbers, Chinese resources and ZIP integrity. | `.github/workflows/build.yml`, `build-three-ipa.yml`, `tools/release/verify-unsigned-ipa.py` |
 | CI: releases | `build-release.yml` is the only formal release pipeline: it runs for `v*` tags, `[release]` commits on `main`, or manual rebuilds; before building it checks the tag format, that the version equals `CURRENT_VERSION`, and that an existing tag points at the same commit; it publishes the three packages and a `.sha256` for each. Upstream's official AltStore source (`.github/source.json`) and its update workflow (`update_source.yml`, `update_source.py`) are removed. | `.github/workflows/build-release.yml` (`3a9aa1c2`) |
 | Version numbers | Tags are `vX.Y.Z-zh.N`: `X.Y.Z` must equal `CURRENT_VERSION` in `browser/Configuration/Reynard.xcconfig`, and `N` increases when the same upstream version is released again (e.g. `v0.18.0-zh.1` → `v0.18.0-zh.2`). `CFBundleVersion` is the release run number, and the release notes carry `<!-- reynard-update-build: N -->`, which the updater uses to order releases of the same version. | `build-release.yml`, `BrowserUpdatePolicy.swift`, `tools/tests/validate-project-safety.js` (`980335dc`) |
 | Links | The updater, the About page, the error page's crash report link and the TrollStore download on the performance recommendation page point to this repository; the manual JIT guide still points to the upstream wiki. | `BrowserUpdates.swift`, `BrowserUpdatePolicy.swift`, `AboutSettingsSection.swift`, `WebContentErrorView.swift`, `PerformanceRecommendationViewController.swift` |
 
 ### 5. Packages and verification
 
-Formal packages are published on [Releases](https://github.com/xytxg/reynard-browser-zh/releases). They are **unsigned** and
-must be signed with AltStore, SideStore, TrollStore or a similar method. Each package has a `.sha256` file; verify with
+Formal packages are published on [Releases](https://github.com/xytxg/reynard-browser-zh/releases). Choose the variant for your device in the [installation guide](../README.md#installation). Each package has a `.sha256` file; verify with
 `shasum -a 256 -c Reynard.ipa.sha256`. Whether a package installs and whether JIT is available depend on the iOS version and
 signing method; a successful build is not the same as on-device verification.
 

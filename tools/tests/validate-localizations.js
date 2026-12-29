@@ -87,7 +87,20 @@ for (const [key, entry] of Object.entries(webContentErrorCatalog.strings)) {
 }
 
 // Validate source keys too: a catalog-only check misses new, untranslated UI text.
+// Product-specific UI lives outside the upstream catalogs.
+const browserCatalog = JSON.parse(fs.readFileSync(
+  path.join(root, "browser/Reynard/Resources/BrowserLocalizable.xcstrings"), "utf8"
+));
+for (const [key, entry] of Object.entries(browserCatalog.strings)) {
+  const english = localizedValue(entry, "en");
+  const chinese = localizedValue(entry, "zh-Hans");
+  if (!english || !chinese) fail("missing browser translation: " + key);
+  if (placeholders(english).join("|") !== placeholders(chinese).join("|")) {
+    fail('browser placeholder mismatch for "' + key + '"');
+  }
+}
 const catalogs = {
+  BrowserLocalizable: browserCatalog,
   Localizable: mainCatalog,
   AddonLocalizable: addonCatalog,
   SettingsLocalizable: settingsCatalog,
@@ -128,7 +141,7 @@ if (!projectFile.includes('"zh-Hans"')) fail("Xcode project does not declare zh-
 console.log(
   "Localization validation passed: " +
     Object.keys(mainCatalog.strings).length +
-    " app strings and " +
+    " app strings and " + Object.keys(browserCatalog.strings).length + " browser strings and " +
     Object.keys(addonCatalog.strings).length +
     " add-on strings and " + Object.keys(settingsCatalog.strings).length + " settings strings and " + Object.keys(webContentErrorCatalog.strings).length + " error page strings"
 );

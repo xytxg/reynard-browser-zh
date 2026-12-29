@@ -68,12 +68,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     
     private func handleIncomingURLContexts(_ urlContexts: Set<UIOpenURLContext>) {
         // [reynard-browser-zh] Validated, shared parser (IncomingBrowserURL).
-        guard let resolvedURL = IncomingBrowserURL.firstResolvedURL(
-            in: urlContexts.map(\.url)
-        ) else {
-            return
+        let urls = urlContexts.map(\.url)
+        if let resolvedURL = IncomingBrowserURL.firstResolvedURL(in: urls) {
+            browserWindow?.openExternalInput(resolvedURL.absoluteString)
+        } else if let text = urls.compactMap(IncomingBrowserURL.sharedText).min() {
+            browserWindow?.openExternalInput(SearchEngine.destination(for: text))
         }
-        
-        browserWindow?.openExternalURL(resolvedURL)
     }
 }

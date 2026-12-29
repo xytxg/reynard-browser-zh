@@ -42,15 +42,14 @@ final class BrowserPreferences {
             key("SearchSettings", "customSearchTemplate"): "",
             key("SearchSettings", "searchSuggestionProvider"): SearchCompletion.Provider.google.rawValue,
             key("SearchSettings", "showSearchSuggestions"): true,
-            key("SearchSettings", "showSearchSuggestionsInPrivateBrowsing"): true,
+            key("SearchSettings", "showSearchSuggestionsInPrivateBrowsing"): false,
+            key("SearchSettings", "networkSuggestions"): true,
             key("SearchSettings", "searchBrowsingHistory"): true,
             key("SearchSettings", "searchBookmarks"): true,
             key("SearchSettings", "searchOpenedTabs"): true,
             
             // JIT
             key("JITSettings", "isJITEnabled"): false,
-            
-            // Experimental
             
             // Compatibility
             key("CompatibilitySettings", "androidUserAgentDomains"): [],
@@ -64,6 +63,7 @@ final class BrowserPreferences {
             // Developer
             key("DeveloperSettings", "remoteDebuggingEnabled"): false,
             key("DeveloperSettings", "remoteDebuggingPort"): 6000,
+            key("DeveloperSettings", "jitWithLoopbackVPNEnabled"): false,
             
             // Browsing
             key("BrowsingSettings", "requestDesktopWebsite"): UIDevice.current.userInterfaceIdiom == .pad,
@@ -82,6 +82,7 @@ final class BrowserPreferences {
             
             // Homepage
             key("HomepageSettings", "openingScreen"): HomepageOpeningScreen.homepage.rawValue,
+            key("HomepageSettings", "showsShortcuts"): true,
             key("HomepageSettings", "showsFavorites"): true,
             key("HomepageSettings", "showsFavoritesInPrivateBrowsing"): false,
             key("HomepageSettings", "favoriteRowCount"): 2,
@@ -251,6 +252,11 @@ final class BrowserPreferences {
             }
         }
         
+        static var networkSuggestions: Bool {
+            get { prefs.bool(forSetting: "SearchSettings", key: "networkSuggestions") }
+            set { prefs.set(newValue, forSetting: "SearchSettings", key: "networkSuggestions") }
+        }
+
         static var searchBrowsingHistory: Bool {
             get {
                 return prefs.bool(forSetting: "SearchSettings", key: "searchBrowsingHistory")
@@ -643,6 +649,14 @@ final class BrowserPreferences {
             }
         }
         
+        static var showsShortcuts: Bool {
+            get { prefs.bool(forSetting: "HomepageSettings", key: "showsShortcuts") }
+            set {
+                prefs.set(newValue, forSetting: "HomepageSettings", key: "showsShortcuts")
+                NotificationCenter.default.post(name: .homepageSettingsDidChange, object: nil)
+            }
+        }
+
         static var showsFavorites: Bool {
             get {
                 return prefs.bool(forSetting: "HomepageSettings", key: "showsFavorites")
@@ -750,6 +764,23 @@ final class BrowserPreferences {
             set {
                 prefs.set(newValue, forSetting: "HomepageSettings", key: "showsWallpaper")
                 NotificationCenter.default.post(name: .homepageSettingsDidChange, object: nil)
+            }
+        }
+        
+        static var wallpaperUsesLightForeground: Bool? {
+            get {
+                switch prefs.integer(forSetting: "HomepageSettings", key: "wallpaperForeground") {
+                case 1:
+                    return true
+                case 2:
+                    return false
+                default:
+                    return nil
+                }
+            }
+            set {
+                let rawValue = newValue.map { $0 ? 1 : 2 } ?? 0
+                prefs.set(rawValue, forSetting: "HomepageSettings", key: "wallpaperForeground")
             }
         }
         
@@ -1005,6 +1036,15 @@ final class BrowserPreferences {
                 prefs.set(newValue, forSetting: "DeveloperSettings", key: "remoteDebuggingPort")
             }
         }
+        
+        static var jitWithLoopbackVPNEnabled: Bool {
+            get {
+                return prefs.bool(forSetting: "DeveloperSettings", key: "jitWithLoopbackVPNEnabled")
+            }
+            set {
+                prefs.set(newValue, forSetting: "DeveloperSettings", key: "jitWithLoopbackVPNEnabled")
+            }
+        }
     }
     
     // MARK: - Appearance
@@ -1136,6 +1176,9 @@ final class BrowserPreferences {
             }
             set {
                 prefs.set(hasPairingFile && newValue, forSetting: "JITSettings", key: "isJITEnabled")
+                DispatchQueue.main.async {
+                    NotificationCenter.default.post(name: .homepageSettingsDidChange, object: nil)
+                }
             }
         }
     }

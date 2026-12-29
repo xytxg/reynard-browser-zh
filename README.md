@@ -1,30 +1,36 @@
 <img width="100" height="100" src="https://github.com/user-attachments/assets/1c42dda2-b778-4342-9f94-8f852c3ad652" />
 
-# Reynard Browser ZH · 简体中文维护版
+# Reynard Browser ZH
 
-**在 iOS 上运行 Firefox Gecko 的开源浏览器。** Reynard Browser ZH 是 [Reynard Browser](https://github.com/minh-ton/reynard-browser) 的**非官方简体中文维护分支**，主要维护中文本地化、安全修复及自动化构建，而非重新开发一个浏览器内核。
+基于 Firefox Gecko 的 iOS 浏览器，支持 Firefox 扩展、中文搜索和多窗口标签管理。本项目是 [Reynard Browser](https://github.com/minh-ton/reynard-browser) 的非官方简体中文维护分支，兼容目标为 iOS 13 及以上。
 
-- **Gecko 内核：** 保留上游 Firefox Gecko、WebExtension 与 JIT 相关架构。
-- **中文与兼容性：** 简体中文界面，正式构建最低支持 iOS 13；独立检查 iOS 27 SDK 的源码与链接兼容性。
-- **隐私与可靠性：** 改进网站权限来源隔离、下载及扩展安装包检查，并持续维护回归测试。
-- **开放构建：** 发布普通 IPA、TrollStore TIPA 和越狱 IPA；均需符合对应设备环境的安装、签名要求。
+**[下载正式版](https://github.com/xytxg/reynard-browser-zh/releases/latest) · [安装指南](README.zh-CN.md) · [功能说明](docs/CLIENT.md) · [版本记录](CHANGELOG.md) · [构建状态](https://github.com/xytxg/reynard-browser-zh/actions)**
 
-**[下载正式版](https://github.com/xytxg/reynard-browser-zh/releases/latest)** · **[中文使用说明](README.zh-CN.md)** · **[本分支与上游差异](docs/FORK.md)** · **[更新日志](CHANGELOG.md)** · **[GitHub Actions](https://github.com/xytxg/reynard-browser-zh/actions)**
+| 功能 | 使用方式 |
+| --- | --- |
+| 首页与搜索 | 直接切换搜索引擎，中文输入法选词时暂停补全。 |
+| 标签管理 | 按标题、域名或路径搜索，筛选重复页面和正在播放音频的标签。 |
+| 资料库 | 搜索设置项，按下载状态、文件名或来源网站查找文件。 |
+| 隐私与更新 | 无痕标签不写入会话存档。应用内更新检查中文分支的发布包并校验 SHA-256。 |
+
+普通侧载请选择 **Reynard.ipa**，签名时保留 App 扩展。TrollStore 和越狱环境请查看[安装说明](README.zh-CN.md)。测试构建与正式版可能存在差异，详见[分支维护记录](docs/FORK.md)。
 
 > [!IMPORTANT]
 > 本项目处于实验阶段。CI 编译通过不代表所有 iOS 设备或侧载方法均已实机验证；未签名安装包不能直接在普通 iOS 环境安装。源码来自原作者 [minh-ton/reynard-browser](https://github.com/minh-ton/reynard-browser)，相关署名及开源许可保持不变。
 
 ## English
 
-**Reynard Browser ZH** is an independent Simplified Chinese maintenance fork of [Reynard Browser](https://github.com/minh-ton/reynard-browser), an experimental Gecko-based web browser for iOS. This fork contributes localization, permission isolation, download and add-on package hardening, regression tests, and open-source iOS build automation. Its shipping builds target **iOS 13+**, with separate compilation checks against the **iOS 27 SDK**.
+**Reynard Browser ZH** is an independently maintained iOS client based on [Reynard Browser](https://github.com/minh-ton/reynard-browser). It combines the upstream Gecko port with a redesigned native start page, tab finder, searchable settings and download filters. The interface supports Simplified Chinese and English. Shipping builds target **iOS 13+**, with separate compilation checks against the **iOS 27 SDK**.
 
-- Download the [latest tagged release](https://github.com/xytxg/reynard-browser-zh/releases/latest) or inspect [Actions](https://github.com/xytxg/reynard-browser-zh/actions). Releases provide unsigned packages for compatible signing or sideloading methods.
+- Download the [latest tagged release](https://github.com/xytxg/reynard-browser-zh/releases/latest) or inspect [Actions](https://github.com/xytxg/reynard-browser-zh/actions). Choose the package that matches your signing or installation method.
 - Read the [Chinese installation guide](README.zh-CN.md) or the [bilingual fork notes](docs/FORK.md) for precise differences from upstream and current limitations.
 - All core browser architecture and Gecko port work originate with the upstream project; this fork preserves that attribution.
 
-Unlike other browsers on iOS that are forced to use Apple's **WebKit** engine (including Safari and all third-party browsers), Reynard uses **Gecko**. This is the same engine that powers the Firefox browser on desktop and Android devices.
+Reynard uses Firefox Gecko, which can receive engine updates independently of the iOS version. This is especially useful on older devices. Add-on support and JIT availability depend on the device and installation method.
 
-This project is mainly for users on older iOS versions who are stuck with an outdated version of WebKit. Because WebKit is bundled with the OS, these devices cannot receive engine updates and often fail to load modern websites. By using Gecko, which is kept up to date independently, Reynard allows these sites to work again. Users on newer iOS versions can also use the browser if they want an alternative to WebKit, including Firefox add-ons and other Gecko-exclusive features.
+### Upstream screenshots · 上游界面存档
+
+These images show the original upstream client. For the redesigned interface, see the [client guide](docs/CLIENT.md).
 
 <table>
   <tr>
@@ -48,7 +54,7 @@ This project is mainly for users on older iOS versions who are stuck with an out
 
 ## Installation
 
-The latest Simplified Chinese source builds are available on this repository's [Releases](https://github.com/xytxg/reynard-browser-zh/releases) page. These IPA files are unsigned and must be signed with a compatible sideloading method before installation. iOS 27 validates engine libraries before `main()` runs, so packaging normalizes the extensionless upstream `XUL` binary to `XUL.dylib` and rewrites its load commands for recursive signing tools. Please note that this project is still in beta, so expect bugs and missing features.
+Get a [tagged release](https://github.com/xytxg/reynard-browser-zh/releases/latest) or a test build from [Actions](https://github.com/xytxg/reynard-browser-zh/actions). The standard IPA is unsigned. It uses `XUL.dylib` and matching load paths so a recursive signing tool can sign the engine, app and extensions together. The TrollStore and jailbroken packages retain `XUL` and include locally signed components for their respective environments.
 
 ### Available builds
 
@@ -84,9 +90,9 @@ Apple treats `com.apple.developer.web-browser` as a managed entitlement. An unsi
 
 ### Updates
 
-**Settings → App Updates → Check for Updates** checks this repository's public GitHub Releases. Drafts and prereleases (such as manual `build-N` CI builds) are ignored. Reynard only accepts package links from this repository and verifies the downloaded IPA against its release SHA-256 file before presenting the share sheet. Because the IPA is unsigned, normal iOS installations must still hand it to AltStore, SideStore, or another compatible signer; iOS does not let a normally sandboxed app silently replace itself with an unsigned package. A TrollStore install downloads the release's `.tipa`, verifies it against its `.sha256` file, and then hands it to TrollStore through the share sheet; an unverified download URL is never passed to TrollStore. Older downloaded update packages are deleted when a new one is saved.
+**Settings → App Updates → Check for Updates** checks this repository's public GitHub Releases. Drafts and prereleases are ignored. Reynard only accepts package links from this repository and verifies the downloaded IPA against its release SHA-256 file before presenting the share sheet. Because the IPA is unsigned, normal iOS installations must still hand it to AltStore, SideStore, or another compatible signer; iOS does not let a normally sandboxed app silently replace itself with an unsigned package. A TrollStore install downloads the release's `.tipa`, verifies it against its `.sha256` file, and then hands it to TrollStore through the share sheet; an unverified download URL is never passed to TrollStore. Older downloaded update packages are deleted when a new one is saved.
 
-Release descriptions contain only the latest section from `CHANGELOG.md` and the matching SHA-256 sidecar link/hash. Installation details remain in this README.
+Release descriptions use the matching file under `.github/release-notes/` and include SHA-256 hashes for all three packages. Installation details remain in this README.
 
 > [!IMPORTANT]
 > - **LiveContainer is not supported** due to its own limitations.

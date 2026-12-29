@@ -90,6 +90,7 @@ final class SearchEnginePreferencesViewController: SettingsTableViewController, 
             return
         }
         
+        view.endEditing(true)
         Prefs.SearchSettings.searchEngine = selectedEngine
         tableView.reloadSections(IndexSet(integer: indexPath.section), with: .none)
     }
@@ -109,17 +110,14 @@ final class SearchEnginePreferencesViewController: SettingsTableViewController, 
             return true
         }
         
-        let normalizedTemplate = submittedText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard normalizedTemplate.contains("%s"),
-              URLUtils.normalizedCustomURL(from: normalizedTemplate.replacingOccurrences(of: "%s", with: "reynard")) != nil else {
+        guard let normalizedTemplate = SearchInput.normalizedTemplate(submittedText) else {
             Prefs.SearchSettings.customSearchTemplate = submittedText
-            Prefs.SearchSettings.searchEngine = .google
+            normalizeSelectedSearchEngine()
             tableView.reloadSections(IndexSet(integer: 0), with: .none)
             return false
         }
         
-        let exampleDestination = normalizedTemplate.replacingOccurrences(of: "%s", with: "reynard")
-        Prefs.SearchSettings.customSearchTemplate = URLUtils.isWebURL(exampleDestination) ? normalizedTemplate : "https://\(normalizedTemplate)"
+        Prefs.SearchSettings.customSearchTemplate = normalizedTemplate
         Prefs.SearchSettings.searchEngine = .custom
         textField.text = Prefs.SearchSettings.customSearchTemplate
         textField.resignFirstResponder()
@@ -134,17 +132,14 @@ final class SearchEnginePreferencesViewController: SettingsTableViewController, 
             return
         }
         
-        let normalizedTemplate = editedText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard normalizedTemplate.contains("%s"),
-              URLUtils.normalizedCustomURL(from: normalizedTemplate.replacingOccurrences(of: "%s", with: "reynard")) != nil else {
+        guard let normalizedTemplate = SearchInput.normalizedTemplate(editedText) else {
             Prefs.SearchSettings.customSearchTemplate = editedText
-            Prefs.SearchSettings.searchEngine = .google
+            normalizeSelectedSearchEngine()
             tableView.reloadSections(IndexSet(integer: 0), with: .none)
             return
         }
         
-        let exampleDestination = normalizedTemplate.replacingOccurrences(of: "%s", with: "reynard")
-        Prefs.SearchSettings.customSearchTemplate = URLUtils.isWebURL(exampleDestination) ? normalizedTemplate : "https://\(normalizedTemplate)"
+        Prefs.SearchSettings.customSearchTemplate = normalizedTemplate
         textField.text = Prefs.SearchSettings.customSearchTemplate
         if Prefs.SearchSettings.searchEngine == .custom {
             tableView.reloadSections(IndexSet(integer: 0), with: .none)
@@ -160,7 +155,7 @@ final class SearchEnginePreferencesViewController: SettingsTableViewController, 
     
     private func clearCustomSearchTemplate(_ textField: UITextField) {
         Prefs.SearchSettings.customSearchTemplate = ""
-        Prefs.SearchSettings.searchEngine = .google
+        normalizeSelectedSearchEngine()
         textField.text = ""
         tableView.reloadSections(IndexSet(integer: 0), with: .none)
     }

@@ -1,0 +1,38 @@
+diff --git a/build/moz.configure/toolchain.configure b/build/moz.configure/toolchain.configure
+index 568b95a3e62a..718298b2ac89 100644
+--- a/build/moz.configure/toolchain.configure
++++ b/build/moz.configure/toolchain.configure
+@@ -257,6 +257,7 @@ with only_when(host_is_osx | target_is_osx):
+     @depends(
+         "--with-macos-sdk",
+         host,
++        target_is_ios,
+         bootstrap_path(
+             "MacOSX{}.sdk".format(mac_sdk_min_version()),
+             when=depends("--with-macos-sdk")(lambda x: not x),
+@@ -266,7 +267,7 @@ with only_when(host_is_osx | target_is_osx):
+     @imports(_from="__builtin__", _import="Exception")
+     @imports(_from="os.path", _import="isdir")
+     @imports(_from="os", _import="listdir")
+-    def macos_sdk(sdk, host, bootstrapped):
++    def macos_sdk(sdk, host, for_ios, bootstrapped):
+         if bootstrapped:
+             sdk = [bootstrapped]
+         if sdk:
+@@ -308,10 +309,14 @@ with only_when(host_is_osx | target_is_osx):
+                 "tools are selected during the Xcode/Developer Tools installation."
+                 % sdk
+             )
+-        if version < Version(mac_sdk_min_version()):
++        # Reynard cross-compiles host utilities with Xcode 26.6. These
++        # utilities do not ship with the app. Keep the desktop Firefox
++        # requirement and the separate iPhoneOS SDK check intact.
++        minimum = "26.5" if for_ios and host.os == "OSX" else mac_sdk_min_version()
++        if version < Version(minimum):
+             die(
+                 'SDK version "%s" is too old. Please upgrade to at least %s. Try '
+-                "updating your system Xcode." % (version, mac_sdk_min_version())
++                "updating your system Xcode." % (version, minimum)
+             )
+         return sdk
+ 

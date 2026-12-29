@@ -7,46 +7,22 @@
 
 import UIKit
 
-struct DataManagementSettingsSection {
-    enum Row: CaseIterable {
-        case importData
-        case exportData
-        case clearBrowsingData
-    }
-    
-    var rowCount: Int {
-        return Row.allCases.count
-    }
-    
-    func cell(at index: Int) -> UITableViewCell {
-        guard Row.allCases.indices.contains(index) else {
-            return UITableViewCell()
-        }
-        
-        switch Row.allCases[index] {
-        case .importData:
-            return SettingsViewUtils.disclosureCell(title: NSLocalizedString("Import", comment: ""))
-        case .exportData:
-            return SettingsViewUtils.disclosureCell(title: NSLocalizedString("Export", comment: ""))
-        case .clearBrowsingData:
-            return SettingsViewUtils.disclosureCell(title: NSLocalizedString("Clear Browsing Data", comment: ""))
-        }
-    }
-    
-    func selectRow(at index: Int, from viewController: UIViewController) {
-        guard Row.allCases.indices.contains(index) else {
-            return
-        }
-        
-        let destination: UIViewController
-        switch Row.allCases[index] {
-        case .importData:
-            destination = ImportPreferencesViewController()
-        case .exportData:
-            destination = ExportPreferencesViewController()
-        case .clearBrowsingData:
-            destination = ClearBrowsingDataViewController()
-        }
-        viewController.navigationController?.pushViewController(destination, animated: true)
-    }
+enum DataManagementSettingsSection {
+    static let links: [SettingsLink] = [
+        SettingsLink(
+            NSLocalizedString("Import", comment: ""),
+            "square.and.arrow.down", "书签 历史记录 导入 import bookmarks history",
+            destination: { ImportPreferencesViewController() }
+        ),
+        SettingsLink(
+            NSLocalizedString("Export", comment: ""),
+            "square.and.arrow.up", "书签 历史记录 导出 export bookmarks history",
+            destination: { ExportPreferencesViewController() }
+        ),
+        SettingsLink(
+            NSLocalizedString("Clear Browsing Data", comment: ""),
+            "trash", "清除 缓存 Cookie 网站数据 历史记录 下载 clear browsing data cache",
+            destination: { ClearBrowsingDataViewController() }
+        ),
+    ]
 }

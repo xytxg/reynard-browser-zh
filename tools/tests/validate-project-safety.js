@@ -557,7 +557,7 @@ const svgRenderer = read("browser/Reynard/Client/Utilities/SVGIconRenderer.swift
 requireText(svgRenderer, "isSafeSVGDocument", "untrusted SVG icons are not screened before private parsing");
 requireText(svgRenderer, "maximumDataSize", "untrusted SVG icon data is not capped");
 
-const ddiManager = read("browser/Reynard/JIT/RPPairing/DDIManager.swift");
+const ddiManager = read("browser/Reynard/JIT/Pairing/DDIManager.swift");
 requireText(
   ddiManager,
   "6eae353ae694bda1c421d4a3eee5459ae59c99a1",
